@@ -6,4 +6,5 @@
 ; so they would carry over into anything included after it.
 #Include Scripts\SwitchDesktops.ahk
 #Include Scripts\TiltDesktops.ahk
+#Include Scripts\ReloadOnSave.ahk
 #Include Scripts\OverrideVolumeControls.ahk
