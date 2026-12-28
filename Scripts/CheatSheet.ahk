@@ -1,0 +1,77 @@
+#Requires AutoHotkey v2.0
+#SingleInstance Force
+
+; Hold Caps Lock + / to show every shortcut. Update the lists below when they change.
+#HotIf GetKeyState("CapsLock", "P")
+
+; SC035 is the / key ("*/" would be read as the end of a comment)
+*SC035::
+{
+    sheet := BuildCheatSheet()
+    sheet.Show("NoActivate Center")
+    while (GetKeyState("SC035", "P") && GetKeyState("CapsLock", "P"))
+        Sleep(20)
+    sheet.Destroy()
+}
+
+#HotIf
+
+BuildCheatSheet() {
+    left := [
+        ["CAPS LOCK: APPS"],
+        ["T", "Windows Terminal"],
+        ["S", "SSMS"],
+        ["V", "Visual Studio"],
+        ["C", "Zed"],
+        ["B", "Brave"],
+        ["E", "File Explorer"],
+        ["Same key again", "App's next window"],
+        ["CAPS LOCK: NAVIGATION"],
+        ["H  J  K  L", "Left, Down, Up, Right"],
+        ["U  O", "Home, End"],
+        ["+ Shift / Ctrl", "Select / jump by word"],
+        ["1 to 9", "Go to that desktop"],
+        ["CAPS LOCK: OTHER"],
+        ["/", "This list"]
+    ]
+    right := [
+        ["MIDDLE BUTTON"],
+        ["Tap", "Desktop overview"],
+        ["Hold + Back/Forward", "Switch desktop"],
+        ["Hold + tilt wheel", "Scroll sideways"],
+        ["WHEEL"],
+        ["Tilt", "Switch desktop"],
+        ["WINDOWS KEY"],
+        ["Win + left-drag", "Move window"],
+        ["Win + right-drag", "Resize window"],
+        ["VOLUME KEYS IN EDITORS"],
+        ["Up / Down", "Arrow up / down"],
+        ["+ Shift / Ctrl / Alt", "Same, with that key"],
+        ["+ Mute", "Alt + arrow"]
+    ]
+
+    ; E0x20 lets clicks pass through
+    sheet := Gui("+AlwaysOnTop -Caption +ToolWindow +E0x20", "Shortcuts")
+    sheet.BackColor := "1E1E2E"
+    sheet.MarginX := 24, sheet.MarginY := 20
+    AddCheatSheetColumn(sheet, left, 24)
+    AddCheatSheetColumn(sheet, right, 384)
+    return sheet
+}
+
+AddCheatSheetColumn(sheet, rows, x) {
+    y := 20
+    for row in rows {
+        if (row.Length = 1) {
+            y += A_Index = 1 ? 0 : 12
+            sheet.SetFont("s9 bold c89B4FA", "Segoe UI")
+            sheet.AddText("x" x " y" y " w330", row[1])
+        } else {
+            sheet.SetFont("s10 bold cFFFFFF", "Segoe UI")
+            sheet.AddText("x" x " y" y " w150", row[1])
+            sheet.SetFont("s10 norm cCDD6F4", "Segoe UI")
+            sheet.AddText("x" (x + 155) " y" y " w175", row[2])
+        }
+        y += 24
+    }
+}
