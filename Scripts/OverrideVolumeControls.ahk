@@ -18,7 +18,7 @@
         Send("^{Up}")
     } else {
         SendLevel 1
-        Send("{Volume_Up}")
+        Send("{Up}")
     }
 }
 
@@ -35,6 +35,6 @@
         Send("^{Down}")
     } else {
         SendLevel 1
-        Send("{Volume_Down}")
+        Send("{Down}")
     }
 }
