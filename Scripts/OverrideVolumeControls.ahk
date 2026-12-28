@@ -1,7 +1,7 @@
 ﻿#Requires AutoHotkey v2.0
 
 ; Only apply in specific editors and terminals
-#HotIf WinActive("ahk_exe Code.exe") || WinActive("ahk_exe zed.exe") || WinActive("ahk_exe notepad++.exe") || WinActive("ahk_exe devenv.exe") || WinActive("ahk_exe sublime_text.exe") || WinActive("ahk_exe Code - OSS.exe") || WinActive("ahk_exe WindowsTerminal.exe") || WinActive("ahk_exe Windows Terminal.exe") || WinActive("ahk_exe pwsh.exe") || WinActive("ahk_exe powershell.exe") || WinActive("ahk_exe cmd.exe") || WinActive("ahk_exe alacritty.exe") || WinActive("ahk_exe kitty.exe")
+#HotIf WinActive("ahk_exe Code.exe") || WinActive("ahk_exe zed.exe") || WinActive("ahk_exe notepad++.exe") || WinActive("ahk_exe devenv.exe") || WinActive("ahk_exe Ssms.exe") || WinActive("ahk_exe sublime_text.exe") || WinActive("ahk_exe Code - OSS.exe") || WinActive("ahk_exe WindowsTerminal.exe") || WinActive("ahk_exe Windows Terminal.exe") || WinActive("ahk_exe pwsh.exe") || WinActive("ahk_exe powershell.exe") || WinActive("ahk_exe cmd.exe") || WinActive("ahk_exe alacritty.exe") || WinActive("ahk_exe kitty.exe")
 
 #InputLevel 1
 
@@ -18,7 +18,7 @@
         Send("^{Up}")
     } else {
         SendLevel 1
-        Send("{Volume_Up}")
+        Send("{Up}")
     }
 }
 
@@ -35,6 +35,6 @@
         Send("^{Down}")
     } else {
         SendLevel 1
-        Send("{Volume_Down}")
+        Send("{Down}")
     }
 }
