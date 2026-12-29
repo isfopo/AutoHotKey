@@ -27,9 +27,9 @@ BuildCheatSheet() {
         ["E", "File Explorer"],
         ["Same key again", "App's next window"],
         ["CAPS LOCK: NAVIGATION"],
-        ["H  J  K  L", "Left, Down, Up, Right"],
-        ["U  O", "Home, End"],
-        ["+ Shift / Ctrl", "Select / jump by word"],
+        ["H  L", "Switcher: previous, next"],
+        ["J  K", "Next, previous tab"],
+        ["U  O", "Previous, next desktop"],
         ["1 to 9", "Go to that desktop"],
         ["CAPS LOCK: OTHER"],
         ["/", "This list"]

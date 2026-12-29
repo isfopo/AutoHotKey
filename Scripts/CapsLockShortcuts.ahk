@@ -5,10 +5,15 @@
 ; When changing them, update CheatSheet.ahk too.
 SetCapsLockState("AlwaysOff")
 
-; Holding an arrow key repeats quickly, so allow more before AutoHotkey warns
+; Holding a shortcut repeats quickly, so allow more before AutoHotkey warns
 A_MaxHotkeysPerInterval := 200
 
+; Alt must not stay down if the script reloads while the window switcher is open
+switcherOpen := false
+OnExit(CloseSwitcher)
+
 *CapsLock::return
+*CapsLock Up::CloseSwitcher()
 
 #HotIf GetKeyState("CapsLock", "P")
 
@@ -20,13 +25,17 @@ A_MaxHotkeysPerInterval := 200
 *b::FocusOrRun("ahk_exe brave.exe", EnvGet("LOCALAPPDATA") "\BraveSoftware\Brave-Browser\Application\brave.exe")
 *e::FocusOrRun("ahk_class CabinetWClass", "explorer.exe")
 
-; Navigation: {Blind} keeps Shift, Ctrl and Alt, so selecting and word jumps work
-*h::Send("{Blind}{Left}")
-*j::Send("{Blind}{Down}")
-*k::Send("{Blind}{Up}")
-*l::Send("{Blind}{Right}")
-*u::Send("{Blind}{Home}")
-*o::Send("{Blind}{End}")
+; Virtual desktops: previous, next
+*u::Send("^#{Left}")
+*o::Send("^#{Right}")
+
+; Tabs in the current app: next, previous
+*j::StepTab(true)
+*k::StepTab(false)
+
+; Window switcher (Alt+Tab): previous, next. Release Caps Lock to choose.
+*h::StepSwitcher("+{Tab}")
+*l::StepSwitcher("{Tab}")
 
 *1::
 *2::
@@ -63,6 +72,45 @@ FocusOrRun(winTitle, path) {
         WinActivate(windows[1])
     else
         Run('"' path '"')
+}
+
+; --- Tabs ---
+
+; Ctrl+Tab follows tab order in most apps. In the ones below it goes by most recently
+; used instead, so use their own next and previous tab shortcuts.
+StepTab(forward) {
+    ;if (WinActive("ahk_exe devenv.exe") || WinActive("ahk_exe Ssms.exe"))
+    ;    Send(forward ? "^!{PgDn}" : "^!{PgUp}")
+    ;else if (WinActive("ahk_exe zed.exe"))
+    ;    Send(forward ? "^{PgDn}" : "^{PgUp}")
+    ;else
+        Send(forward ? "^{Tab}" : "^+{Tab}")
+}
+
+; --- Window switcher ---
+
+; Opens the Alt+Tab switcher, or moves through it if it is already open.
+; Alt stays down until Caps Lock is released, which keeps the switcher on screen.
+StepSwitcher(keys) {
+    global switcherOpen
+    if (!switcherOpen) {
+        switcherOpen := true
+        Send("{Blind}{Alt down}")
+    }
+    Send("{Blind}" keys)
+
+    ; Caps Lock was released while this ran, so its release was handled too early
+    if (!GetKeyState("CapsLock", "P"))
+        CloseSwitcher()
+}
+
+; Letting go of Alt switches to the selected window
+CloseSwitcher(*) {
+    global switcherOpen
+    if (switcherOpen) {
+        switcherOpen := false
+        Send("{Blind}{Alt up}")
+    }
 }
 
 ; Lists an app's windows, most recently used first, on this desktop or on the others
