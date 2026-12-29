@@ -40,7 +40,7 @@ overviewMonitor := 0, overviewRequest := 0
 *k::IsOverviewOpen() ? StepOverview("{Up}") : StepTab(true)
 
 ; Window switcher (Alt+Tab): previous, next. Release Caps Lock to choose.
-; In the desktop overview: left, right. Press Enter to choose.
+; In the desktop overview: left, right, on to the next monitor. Press Enter to choose.
 *h::IsOverviewOpen() ? StepOverview("{Left}") : StepSwitcher("+{Tab}")
 *l::IsOverviewOpen() ? StepOverview("{Right}") : StepSwitcher("{Tab}")
 
@@ -216,39 +216,54 @@ KeepOverview(switchDesktop) {
     }
 
     ; Give the new desktop's windows a moment to appear. Another switch restarts this.
-    SetTimer(FocusOverviewWindows, -150)
+    SetTimer(FocusLastMonitor, -150)
 }
 
-; Moves the selection in the overview, or goes back to the windows if they lost the focus
+; Moves the selection in the overview, or goes back to the windows if they lost the focus.
+; Left and Right carry on to the next monitor, since arrow keys stay within one.
 StepOverview(key) {
     CancelOverviewFocus()
-    if (GetOverviewFocus().part = "desktops")
-        FocusOverviewWindows()
-    else
+    focus := GetOverviewFocus()
+    step := key = "{Right}" ? 1 : key = "{Left}" ? -1 : 0
+
+    if (focus.part = "desktops")
+        FocusLastMonitor()
+    else if (focus.part = "windows" && step && IsLastInOverview(focus, step)) {
+        if (FocusOverviewWindows(GetNextMonitor(focus.monitor, step)))
+            Send(step > 0 ? "{Home}" : "{End}")
+    } else
         Send(key)
 }
 
 CancelOverviewFocus() {
     global overviewRequest
     overviewRequest += 1
-    SetTimer(FocusOverviewWindows, 0)
+    SetTimer(FocusLastMonitor, 0)
 }
+
+FocusLastMonitor() => FocusOverviewWindows(overviewMonitor)
 
 ; Switching desktops leaves the focus on the row of desktops, maybe on another monitor.
 ; Tab goes through the controls on every monitor, so press it until the focus is on a
-; window on the last used monitor, or the first one found if that monitor has none.
-FocusOverviewWindows() {
+; window on the wanted monitor. If that one has none, use another, or the starting one last.
+; Returns true if a window has the focus.
+FocusOverviewWindows(monitor) {
     global overviewRequest
     request := overviewRequest += 1
     focus := GetOverviewFocus(), firstFound := 0
+    start := focus.part = "windows" ? focus.monitor : 0
 
-    Loop 15 {
+    ; Each monitor has about three stops, and it can take up to two rounds
+    Loop MonitorGetCount() * 6 + 3 {
         if (request != overviewRequest || !IsOverviewOpen())
-            return
+            return false
         if (focus.part = "windows") {
-            if (!overviewMonitor || focus.monitor = overviewMonitor || focus.monitor = firstFound)
-                return
-            firstFound := firstFound || focus.monitor
+            if (!monitor || focus.monitor = monitor || focus.monitor = firstFound)
+                return true
+            if (focus.monitor != start)
+                firstFound := firstFound || focus.monitor
+            else if (A_Index > 1 && !firstFound)
+                return true
         }
 
         Send("{Tab}")
@@ -259,23 +274,70 @@ FocusOverviewWindows() {
         } until (focus.id != previous.id || focus.part != previous.part
             || focus.monitor != previous.monitor || A_TickCount > deadline)
     }
+    return false
 }
 
-; Returns the focused control's id and monitor, and which part of the overview it is in:
+; Returns true if there are no more windows after the focused one, or before it if step is -1
+IsLastInOverview(focus, step) {
+    static ListItem := 50007
+    try {
+        ; IUIAutomationTreeWalker::GetNextSiblingElement or GetPreviousSiblingElement
+        ComCall(14, GetUIAutomation(), "Ptr*", &ptr := 0)
+        walker := ComValue(13, ptr)
+        ComCall(step > 0 ? 6 : 7, walker, "Ptr", focus.element, "Ptr*", &ptr := 0)
+        if (!ptr)
+            return true
+        sibling := ComValue(13, ptr)
+        ComCall(21, sibling, "Int*", &controlType := 0)  ; IUIAutomationElement::get_CurrentControlType
+        return controlType != ListItem
+    }
+    return false
+}
+
+; Returns the monitor to the right, or to the left if step is -1, wrapping around
+GetNextMonitor(current, step) {
+    static MONITOR_DEFAULTTONEAREST := 2
+
+    ; A Map sorts its keys, so this lists them from left to right, then top to bottom
+    sorted := Map()
+    Loop MonitorGetCount() {
+        MonitorGet(A_Index, &left, &top, &right, &bottom)
+        rect := Buffer(16)
+        NumPut("Int", left, "Int", top, "Int", right, "Int", bottom, rect)
+        sorted[left * 100000 + top] := DllCall("MonitorFromRect", "Ptr", rect, "UInt", MONITOR_DEFAULTTONEAREST, "Ptr")
+    }
+
+    monitors := [], position := 1
+    for , monitor in sorted {
+        monitors.Push(monitor)
+        if (monitor = current)
+            position := A_Index
+    }
+    return monitors[Mod(position - 1 + step + monitors.Length, monitors.Length) + 1]
+}
+
+; Returns the focused control with its id and monitor, and its part of the overview:
 ; "windows", "desktops", or "" if neither. Windows 11 uses these control names internally.
 GetOverviewFocus() {
     static MONITOR_DEFAULTTONEAREST := 2
-    focus := { part: "", id: "", monitor: 0 }
+    focus := { part: "", id: "", monitor: 0, element: 0 }
     try {
         ; IUIAutomation::GetFocusedElement and get_ControlViewWalker
         ComCall(8, GetUIAutomation(), "Ptr*", &ptr := 0)
-        element := ComValue(13, ptr)
+        element := focus.element := ComValue(13, ptr)
         ComCall(14, GetUIAutomation(), "Ptr*", &ptr := 0)
         walker := ComValue(13, ptr)
 
+        ; Use real pixels, so monitors with different scaling behave (-4 = per-monitor v2)
         rect := Buffer(16, 0)
-        ComCall(43, element, "Ptr", rect)  ; IUIAutomationElement::get_CurrentBoundingRectangle
-        focus.monitor := DllCall("MonitorFromRect", "Ptr", rect, "UInt", MONITOR_DEFAULTTONEAREST, "Ptr")
+        oldContext := DllCall("SetThreadDpiAwarenessContext", "Ptr", -4, "Ptr")
+        try {
+            ComCall(43, element, "Ptr", rect)  ; IUIAutomationElement::get_CurrentBoundingRectangle
+            focus.monitor := DllCall("MonitorFromRect", "Ptr", rect, "UInt", MONITOR_DEFAULTTONEAREST, "Ptr")
+        } finally {
+            if (oldContext)
+                DllCall("SetThreadDpiAwarenessContext", "Ptr", oldContext, "Ptr")
+        }
 
         ; Look at the focused control, then at the ones that contain it
         Loop 4 {
