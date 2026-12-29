@@ -19,11 +19,11 @@ OnExit(CloseSwitcher)
 
 ; Apps: start it, switch to it, or move to its next window
 *t::FocusOrRun("ahk_exe WindowsTerminal.exe", "wt.exe")
-*q::FocusOrRun("ahk_exe Ssms.exe", "C:\Program Files\Microsoft SQL Server Management Studio 22\Release\Common7\IDE\SSMS.exe")
+*r::FocusOrRun("ahk_exe Ssms.exe", "C:\Program Files\Microsoft SQL Server Management Studio 22\Release\Common7\IDE\SSMS.exe")
 *v::FocusOrRun("ahk_exe devenv.exe", "C:\Program Files\Microsoft Visual Studio\18\Professional\Common7\IDE\devenv.exe")
 *c::FocusOrRun("ahk_exe zed.exe", EnvGet("LOCALAPPDATA") "\Programs\Zed\Zed.exe")
 *b::FocusOrRun("ahk_exe brave.exe", EnvGet("LOCALAPPDATA") "\BraveSoftware\Brave-Browser\Application\brave.exe")
-*e::FocusOrRun("ahk_class CabinetWClass", "explorer.exe")
+*f::FocusOrRun("ahk_class CabinetWClass", "explorer.exe")
 
 ; Virtual desktops: previous, next
 *u::Send("^#{Left}")
@@ -39,13 +39,18 @@ OnExit(CloseSwitcher)
 
 ; Current window or tab. These act once per press, however long the key is held.
 *Space::PressOnce(ThisHotkey, () => Send("!{Tab}"))
-*n::PressOnce(ThisHotkey, NextAppWindow)
+*g::PressOnce(ThisHotkey, NextAppWindow)
 *x::PressOnce(ThisHotkey, CloseTab)
 *w::PressOnce(ThisHotkey, ToggleMaximize)
 *s::PressOnce(ThisHotkey, MinimizeWindow)
 *a::PressOnce(ThisHotkey, () => Send("#{Left}"))
 *d::PressOnce(ThisHotkey, () => Send("#{Right}"))
-*m::PressOnce(ThisHotkey, () => Send("#+{Right}"))
+*q::PressOnce(ThisHotkey, () => Send("#+{Left}"))
+*e::PressOnce(ThisHotkey, () => Send("#+{Right}"))
+
+; Back and forward, in browsers, File Explorer and other apps that support these keys
+*n::PressOnce(ThisHotkey, () => Send("{Browser_Back}"))
+*m::PressOnce(ThisHotkey, () => Send("{Browser_Forward}"))
 
 *1::
 *2::
