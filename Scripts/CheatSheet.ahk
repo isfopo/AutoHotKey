@@ -59,7 +59,8 @@ BuildCheatSheet() {
         ["+ Mute", "Alt + arrow"],
         ["CLAUDE CODE: NUMPAD"],
         ["/", "Open, close session list"],
-        ["/, then 1 to 9", "Go to that session"]
+        ["/, then 1 to 9", "Go to that session"],
+        ["/, then +  -", "Approve, deny request"]
     ]
 
     ; E0x20 lets clicks pass through

@@ -60,9 +60,11 @@ Apps opened with the Caps Lock shortcuts will then also run as administrator.
 
 A strip at the bottom center of the main monitor shows the sessions that need approval, have finished, or stopped with an error. Press numpad `/` to open it with every session, then `1` to `9` on the numpad to go to one, or `/` again to close it.
 
+While it is open, it also shows the oldest permission request in full: `+` approves it once and `-` denies it, which stops Claude like answering No. The usual prompt stays in the session, and whichever is answered first counts. Questions with choices, plans, and requests over 15 lines or 1,000 characters have to be answered in the session.
+
 Colors: yellow needs your input, green has finished, blue is working, red stopped with an error, and gray is idle.
 
-To connect it, add this entry to `hooks` in `~/.claude/settings.json` for each of these events: `SessionStart`, `UserPromptSubmit`, `PermissionRequest`, `PostToolUse`, `PostToolUseFailure`, `Stop`, `StopFailure`, `Interrupt`, and `SessionEnd`. For `Notification`, also add `"matcher": "permission_prompt|elicitation_dialog|elicitation_url_dialog"`. Use your own full paths:
+To connect it, add this entry to `hooks` in `~/.claude/settings.json` for each of these events: `SessionStart`, `UserPromptSubmit`, `PermissionRequest`, `PostToolUse`, `PostToolUseFailure`, `Stop`, `StopFailure`, `Interrupt`, and `SessionEnd`. For `Notification`, also add `"matcher": "permission_prompt|elicitation_dialog|elicitation_url_dialog"`. For `PermissionRequest`, leave out `"async"` and set `"timeout"` to `3600`, so the script can wait up to an hour for your answer. Use your own full paths:
 
 ```json
 {

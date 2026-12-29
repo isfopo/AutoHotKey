@@ -3,8 +3,10 @@
 
 ; Shows which Claude Code sessions need you, in a strip at the bottom center of the main monitor.
 ; Numpad / opens it with every session. Press 1 to 9 to go to one, or / again to close it.
+; It also shows the oldest permission request in full: + approves it and - denies it.
 ; ClaudeHook.ahk supplies the states. The README explains how to connect it to Claude Code.
 claudePadOpen := false
+claudePadRequest := {path: "", since: 0}  ; The request that + and - answer
 SetTimer(UpdateClaudePad, 500)
 
 NumpadDiv::
@@ -24,11 +26,30 @@ SC04D::GoToSessionNumber(6)
 SC047::GoToSessionNumber(7)
 SC048::GoToSessionNumber(8)
 SC049::GoToSessionNumber(9)
+#HotIf claudePadOpen && claudePadRequest.path
+NumpadAdd::
+NumpadSub::
+{
+    AnswerRequest(ThisHotkey = "NumpadAdd" ? "allow" : "deny")
+    KeyWait(ThisHotkey)  ; Ignore key repeat, so one press never answers two requests
+}
 #HotIf
 
 SetClaudePadOpen(open) {
     global claudePadOpen := open
     UpdateClaudePad()
+}
+
+; Answers the request on screen. ClaudeHook.ahk is waiting for its file to be renamed.
+AnswerRequest(answer) {
+    ; Ignore a press meant for the request that was here a moment ago
+    if (A_TickCount - claudePadRequest.since < 500)
+        return
+    try
+        FileMove(claudePadRequest.path, RegExReplace(claudePadRequest.path, "request$", answer))
+    UpdateClaudePad()
+    if (!claudePadRequest.path)
+        SetClaudePadOpen(false)
 }
 
 ; --- Sessions ---
@@ -39,14 +60,11 @@ GetClaudeSessions() {
     sorted := ""
     found := Map()
     Loop Files EnvGet("LOCALAPPDATA") "\ClaudePad\*.txt" {
-        session := Map("id", SubStr(A_LoopFileName, 1, -4), "path", A_LoopFileFullPath)
         try {
-            Loop Parse FileRead(A_LoopFileFullPath, "UTF-8"), "`n", "`r"
-                if (split := InStr(A_LoopField, "="))
-                    session[SubStr(A_LoopField, 1, split - 1)] := SubStr(A_LoopField, split + 1)
+            session := ReadSessionFile(A_LoopFileFullPath)
+            session["id"] := SubStr(A_LoopFileName, 1, -4), session["requests"] := []
             session["claude"] := Integer(session["claude"]), session["host"] := Integer(session["host"])
-            ; Closing a terminal can end a session without telling the hook
-            if (!ProcessExist(session["claude"]) || ProcessGetName(session["claude"]) != "claude.exe") {
+            if (!IsClaudeRunning(session["claude"])) {
                 FileDelete(A_LoopFileFullPath)
                 continue
             }
@@ -54,6 +72,8 @@ GetClaudeSessions() {
             found[session["id"]] := session
         }
     }
+
+    AddRequests(found)
 
     used := Map()
     for id, slot in numbers.Clone()
@@ -74,6 +94,44 @@ GetClaudeSessions() {
         sessions.Push(session)
     }
     return sessions
+}
+
+; Gives each session its permission requests, oldest first
+AddRequests(sessions) {
+    requests := Map()
+    Loop Files EnvGet("LOCALAPPDATA") "\ClaudePad\*.request" {
+        try {
+            request := ReadSessionFile(A_LoopFileFullPath)
+            if (IsClaudeRunning(request["claude"]))
+                requests[request["time"] " " A_LoopFileName] := request
+            else
+                FileDelete(A_LoopFileFullPath)
+        }
+    }
+    for name, request in requests {  ; A Map goes through its names in order
+        id := StrSplit(StrSplit(name, " ")[2], ".")[1]
+        if (!sessions.Has(id))
+            continue
+        session := sessions[id]
+        session["requests"].Push(request)
+        if (session["requests"].Length = 1)
+            session["state"] := "approval", session["detail"] := request["detail"], session["time"] := request["time"]
+    }
+}
+
+ReadSessionFile(path) {
+    fields := Map("path", path)
+    Loop Parse FileRead(path, "UTF-8"), "`n"
+        if (split := InStr(A_LoopField, "="))
+            fields[SubStr(A_LoopField, 1, split - 1)] := StrReplace(SubStr(A_LoopField, split + 1), Chr(1), "`n")
+    return fields
+}
+
+; Closing a terminal can end a session without telling the hook
+IsClaudeRunning(pid) {
+    try
+        return ProcessGetName(Integer(pid)) = "claude.exe"
+    return false
 }
 
 ; Sessions that need you and are not already in front of you: requests first, then the longest wait
@@ -117,16 +175,13 @@ IsSessionInFront(session) {
 
 ; Once seen, a finished session is just idle. A request stays, because it still needs an answer.
 MarkSessionViewed(session) {
-    if (session["viewed"])
+    if (session["state"] = "approval")
         return
     try {
         text := FileRead(session["path"], "UTF-8")
         if (!InStr(text, "`ntime=" session["time"] "`n"))
             return  ; The hook has just changed it
-        text := StrReplace(text, "`nviewed=", "`nviewed=1")
-        if (session["state"] != "approval")
-            text := StrReplace(text, "state=" session["state"] "`n", "state=idle`n")
-        FileAppend(text, session["path"] ".tmp", "UTF-8-RAW")
+        FileAppend(StrReplace(text, "`nstate=" session["state"] "`n", "`nstate=idle`n"), session["path"] ".tmp", "UTF-8-RAW")
         FileMove(session["path"] ".tmp", session["path"], true)
     }
 }
@@ -237,12 +292,19 @@ SelectOnlyTab(window, title) {
 ; --- The strip ---
 
 UpdateClaudePad() {
+    global claudePadRequest
     static strip := 0, shown := ""
     waiting := GetWaitingSessions()
     sessions := claudePadOpen ? GetClaudeSessions() : waiting
 
+    ; Only an open strip shows a request in full, so only then can it be answered
+    oldest := claudePadOpen ? GetOldestRequest(sessions) : 0
+    path := oldest ? oldest["path"] : ""
+    if (path != claudePadRequest.path)
+        claudePadRequest := {path: path, since: A_TickCount}
+
     rows := []
-    contents := claudePadOpen "`n"
+    contents := claudePadOpen path "`n"
     for session in sessions {
         row := DescribeSession(session)
         rows.Push(row)
@@ -254,9 +316,23 @@ UpdateClaudePad() {
 
     previous := strip, strip := 0
     if (rows.Length || claudePadOpen)
-        strip := BuildClaudeStrip(rows)
+        strip := BuildClaudeStrip(rows, oldest)
     if (previous)
         previous.Destroy()
+}
+
+; Leaves out those that ClaudeHook.ahk is not waiting on, such as a question with choices or a command too long to show
+GetOldestRequest(sessions) {
+    oldest := 0
+    for session in sessions {
+        for request in session["requests"] {
+            if (!ProcessExist(Integer(request["hook"])) || (oldest && request["time"] >= oldest["time"]))
+                continue
+            oldest := request
+            oldest["number"] := session["number"]
+        }
+    }
+    return oldest
 }
 
 DescribeSession(session) {
@@ -270,15 +346,17 @@ DescribeSession(session) {
         if (topic != "")
             text .= ": " topic
     }
-    if (StrLen(text) > 60)
-        text := SubStr(text, 1, 57) "..."
+    more := session["requests"].Length > 1 ? " (+" session["requests"].Length - 1 " more)" : ""
+    if (StrLen(text more) > 60)
+        text := SubStr(text, 1, 57 - StrLen(more)) "..."
+    text .= more
     name := session["name"]
     if (StrLen(name) > 32)
         name := SubStr(name, 1, 29) "..."
     return {number: session["number"], name: name, text: text, color: colors[state]}
 }
 
-BuildClaudeStrip(rows) {
+BuildClaudeStrip(rows, request := 0) {
     ; E0x20 lets clicks pass through
     strip := Gui("+AlwaysOnTop -Caption +ToolWindow +E0x20", "Claude sessions")
     strip.BackColor := "1E1E2E"
@@ -299,8 +377,19 @@ BuildClaudeStrip(rows) {
         strip.AddText("x316 y" y " w400 0x80", row.text)
     }
     if (claudePadOpen && rows.Length) {
+        y := 16 + rows.Length * 24
+        keys := "1 to 9: go to session     /: close"
+        if (request) {
+            strip.SetFont("s10 bold cFFD43B", "Segoe UI")
+            strip.AddText("x56 y" (y + 4), "Request from session " request["number"])
+            strip.SetFont("s10 norm cFFFFFF", "Consolas")
+            box := strip.AddText("x56 y" (y + 28) " w660 0x80", request["full"])
+            box.GetPos(, &boxTop, , &boxHeight)
+            y := boxTop + boxHeight + 10
+            keys := "+: approve     -: deny     " keys
+        }
         strip.SetFont("s9 norm c7F849C", "Segoe UI")
-        strip.AddText("x56 y" (16 + rows.Length * 24), "1 to 9: go to session     /: close")
+        strip.AddText("x56 y" y, keys)
     }
     strip.Show("Hide AutoSize")
     WinGetPos(, , &width, &height, strip.Hwnd)
