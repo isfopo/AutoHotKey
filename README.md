@@ -12,16 +12,18 @@ Hold `Caps Lock` + `/` to see all the shortcuts.
 
 ## Run at startup
 
-Add a shortcut to `Main.ahk` to your Startup folder. Keep the scripts themselves in this folder, because `Main.ahk` loads them from `Scripts\`.
+Add a shortcut to `Start.ahk` to your Startup folder. It pulls the latest version from GitHub, then starts `Main.ahk`. Keep the scripts themselves in this folder, because `Main.ahk` loads them from `Scripts\`.
 
-**By hand:** press `Win+R`, run `shell:startup`, then hold `Alt` and drag `Main.ahk` into the folder that opens. Holding `Alt` creates a shortcut instead of moving the file.
+If GitHub cannot be reached within about 15 seconds, or your local changes conflict with the update, the current version starts and a notification says why. Local commits and edits are never overwritten.
+
+**By hand:** press `Win+R`, run `shell:startup`, then hold `Alt` and drag `Start.ahk` into the folder that opens. Holding `Alt` creates a shortcut instead of moving the file.
 
 **With PowerShell**, from this folder:
 
 ```powershell
 $startup = [Environment]::GetFolderPath('Startup')
-$shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut("$startup\AutoHotKey Main.lnk")
-$shortcut.TargetPath = (Resolve-Path .\Main.ahk).Path
+$shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut("$startup\AutoHotKey.lnk")
+$shortcut.TargetPath = (Resolve-Path .\Start.ahk).Path
 $shortcut.Save()
 ```
 
@@ -34,7 +36,7 @@ Scripts started this way have no administrator rights, so the shortcuts do not w
 1. Open Task Scheduler and choose **Create Task**.
 2. On **General**, select **Run with highest privileges**.
 3. On **Triggers**, add **At log on** for your user.
-4. On **Actions**, start `AutoHotkey64.exe` from your AutoHotkey `v2` install folder, with the full path to `Main.ahk` in quotes as the argument.
+4. On **Actions**, start `AutoHotkey64.exe` from your AutoHotkey `v2` install folder, with the full path to `Start.ahk` in quotes as the argument.
 5. On **Settings**, clear **Stop the task if it runs longer than**.
 
 Apps opened with the Caps Lock shortcuts will then also run as administrator.
