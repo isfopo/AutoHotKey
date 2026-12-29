@@ -48,12 +48,14 @@ overviewMonitor := 0, overviewRequest := 0
 *Space::PressOnce(ThisHotkey, () => Send("!{Tab}"))
 *g::PressOnce(ThisHotkey, NextAppWindow)
 *x::PressOnce(ThisHotkey, CloseTab)
-*w::PressOnce(ThisHotkey, ToggleMaximize)
-*s::PressOnce(ThisHotkey, MinimizeWindow)
-*a::PressOnce(ThisHotkey, () => Send("#{Left}"))
-*d::PressOnce(ThisHotkey, () => Send("#{Right}"))
 *q::PressOnce(ThisHotkey, () => Send("#+{Left}"))
 *e::PressOnce(ThisHotkey, () => Send("#+{Right}"))
+
+; Snapping, the same as Win + arrow keys. Press again to carry on to the next monitor.
+*w::PressOnce(ThisHotkey, () => SnapWindow("#{Up}"))
+*a::PressOnce(ThisHotkey, () => SnapWindow("#{Left}"))
+*s::PressOnce(ThisHotkey, () => SnapWindow("#{Down}"))
+*d::PressOnce(ThisHotkey, () => SnapWindow("#{Right}"))
 
 ; Back and forward, in browsers, File Explorer and other apps that support these keys
 *n::PressOnce(ThisHotkey, () => Send("{Browser_Back}"))
@@ -151,19 +153,16 @@ NextAppWindow() {
         WinActivate(target)
 }
 
-; The style checks skip the desktop, the taskbar, and dialogs that cannot be resized
-ToggleMaximize() {
-    static WS_MAXIMIZEBOX := 0x10000
-    hwnd := WinGetID("A")
-    if (WinGetStyle(hwnd) & WS_MAXIMIZEBOX)
-        WinGetMinMax(hwnd) = 1 ? WinRestore(hwnd) : WinMaximize(hwnd)
-}
-
-MinimizeWindow() {
-    static WS_MINIMIZEBOX := 0x20000
-    hwnd := WinGetID("A")
-    if (WinGetStyle(hwnd) & WS_MINIMIZEBOX)
-        WinMinimize(hwnd)
+; Windows suggests other windows after a snap, and those take the focus. Go back to the
+; snapped window first, so the next press moves it on instead of doing nothing.
+SnapWindow(keys) {
+    static snapped := 0
+    if (snapped && WinActive("ahk_class XamlExplorerHostIslandWindow") && WinExist(snapped)) {
+        WinActivate(snapped)
+        WinWaitActive(snapped, , 0.3)
+    }
+    snapped := WinExist("A")
+    Send(keys)
 }
 
 ; --- Window switcher ---
@@ -183,9 +182,11 @@ StepSwitcher(keys) {
         CloseSwitcher()
 }
 
-; The Alt+Tab switcher can use the same window class, so rule that out first
+; The Alt+Tab switcher and the suggestions after a snap use the same window class, so rule
+; those out. The title is the one used when Windows is in English.
 IsOverviewOpen() {
     return !switcherOpen && WinActive("ahk_class XamlExplorerHostIslandWindow")
+        && WinGetTitle("A") != "Snap Assist"
 }
 
 ; Switches desktops from the overview, then goes back to the windows on the same monitor
