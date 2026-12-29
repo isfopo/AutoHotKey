@@ -28,7 +28,7 @@ BuildCheatSheet() {
         ["Same key again", "App's next window"],
         ["CAPS LOCK: NAVIGATION"],
         ["H  L", "Switcher: previous, next"],
-        ["J  K", "Next, previous tab"],
+        ["J  K", "Previous, next tab"],
         ["U  O", "Previous, next desktop"],
         ["1 to 9", "Go to that desktop"],
         ["CAPS LOCK: OTHER"],

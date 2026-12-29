@@ -29,9 +29,9 @@ OnExit(CloseSwitcher)
 *u::Send("^#{Left}")
 *o::Send("^#{Right}")
 
-; Tabs in the current app: next, previous
-*j::StepTab(true)
-*k::StepTab(false)
+; Tabs in the current app: previous, next
+*j::StepTab(false)
+*k::StepTab(true)
 
 ; Window switcher (Alt+Tab): previous, next. Release Caps Lock to choose.
 *h::StepSwitcher("+{Tab}")
@@ -79,11 +79,11 @@ FocusOrRun(winTitle, path) {
 ; Ctrl+Tab follows tab order in most apps. In the ones below it goes by most recently
 ; used instead, so use their own next and previous tab shortcuts.
 StepTab(forward) {
-    ;if (WinActive("ahk_exe devenv.exe") || WinActive("ahk_exe Ssms.exe"))
-    ;    Send(forward ? "^!{PgDn}" : "^!{PgUp}")
-    ;else if (WinActive("ahk_exe zed.exe"))
-    ;    Send(forward ? "^{PgDn}" : "^{PgUp}")
-    ;else
+    if (WinActive("ahk_exe devenv.exe") || WinActive("ahk_exe Ssms.exe"))
+        Send(forward ? "^!{PgDn}" : "^!{PgUp}")
+    else if (WinActive("ahk_exe zed.exe"))
+        Send(forward ? "^{PgDn}" : "^{PgUp}")
+    else
         Send(forward ? "^{Tab}" : "^+{Tab}")
 }
 
