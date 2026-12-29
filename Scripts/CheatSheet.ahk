@@ -56,7 +56,10 @@ BuildCheatSheet() {
         ["VOLUME KEYS IN EDITORS"],
         ["Up / Down", "Arrow up / down"],
         ["+ Shift / Ctrl / Alt", "Same, with that key"],
-        ["+ Mute", "Alt + arrow"]
+        ["+ Mute", "Alt + arrow"],
+        ["CLAUDE CODE: NUMPAD"],
+        ["/", "Open, close session list"],
+        ["/, then 1 to 9", "Go to that session"]
     ]
 
     ; E0x20 lets clicks pass through

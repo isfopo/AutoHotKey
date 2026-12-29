@@ -52,7 +52,33 @@ Apps opened with the Caps Lock shortcuts will then also run as administrator.
 | `DragWindows.ahk` | `Win` + left-drag moves a window; `Win` + right-drag resizes it |
 | `CapsLockShortcuts.ahk` | Caps Lock layer: apps, and moving between windows, tabs, and desktops, and arranging windows |
 | `CheatSheet.ahk` | The list shown by `Caps Lock` + `/` |
+| `ClaudePad.ahk` | Shows which Claude Code sessions need you; numpad `/` lists them all |
+| `ClaudeHook.ahk` | Run by Claude Code to tell `ClaudePad.ahk` what each session is doing; not part of `Main.ahk` |
 | `OverrideVolumeControls.ahk` | Volume keys send arrow keys in editors and terminals |
+
+## Claude Code sessions
+
+A strip at the bottom center of the main monitor shows the sessions that need approval, have finished, or stopped with an error. Press numpad `/` to open it with every session, then `1` to `9` on the numpad to go to one, or `/` again to close it.
+
+Colors: yellow needs your input, green has finished, blue is working, red stopped with an error, and gray is idle.
+
+To connect it, add this entry to `hooks` in `~/.claude/settings.json` for each of these events: `SessionStart`, `UserPromptSubmit`, `PermissionRequest`, `PostToolUse`, `PostToolUseFailure`, `Stop`, `StopFailure`, `Interrupt`, and `SessionEnd`. For `Notification`, also add `"matcher": "permission_prompt|elicitation_dialog|elicitation_url_dialog"`. Use your own full paths:
+
+```json
+{
+  "hooks": [
+    {
+      "type": "command",
+      "command": "C:/path/to/AutoHotkey/v2/AutoHotkey64.exe",
+      "args": ["/ErrorStdOut", "C:/path/to/AutoHotKey/Scripts/ClaudeHook.ahk"],
+      "async": true,
+      "timeout": 10
+    }
+  ]
+}
+```
+
+Session states are kept in `%LOCALAPPDATA%\ClaudePad`, including the command waiting for approval, and removed when the session ends.
 
 ## Making changes
 

@@ -12,4 +12,5 @@
 #Include Scripts\DragWindows.ahk
 #Include Scripts\CapsLockShortcuts.ahk
 #Include Scripts\CheatSheet.ahk
+#Include Scripts\ClaudePad.ahk
 #Include Scripts\OverrideVolumeControls.ahk
