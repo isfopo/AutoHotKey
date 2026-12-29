@@ -19,7 +19,7 @@ OnExit(CloseSwitcher)
 
 ; Apps: start it, switch to it, or move to its next window
 *t::FocusOrRun("ahk_exe WindowsTerminal.exe", "wt.exe")
-*s::FocusOrRun("ahk_exe Ssms.exe", "C:\Program Files\Microsoft SQL Server Management Studio 22\Release\Common7\IDE\SSMS.exe")
+*q::FocusOrRun("ahk_exe Ssms.exe", "C:\Program Files\Microsoft SQL Server Management Studio 22\Release\Common7\IDE\SSMS.exe")
 *v::FocusOrRun("ahk_exe devenv.exe", "C:\Program Files\Microsoft Visual Studio\18\Professional\Common7\IDE\devenv.exe")
 *c::FocusOrRun("ahk_exe zed.exe", EnvGet("LOCALAPPDATA") "\Programs\Zed\Zed.exe")
 *b::FocusOrRun("ahk_exe brave.exe", EnvGet("LOCALAPPDATA") "\BraveSoftware\Brave-Browser\Application\brave.exe")
@@ -36,6 +36,16 @@ OnExit(CloseSwitcher)
 ; Window switcher (Alt+Tab): previous, next. Release Caps Lock to choose.
 *h::StepSwitcher("+{Tab}")
 *l::StepSwitcher("{Tab}")
+
+; Current window or tab. These act once per press, however long the key is held.
+*Space::PressOnce(ThisHotkey, () => Send("!{Tab}"))
+*n::PressOnce(ThisHotkey, NextAppWindow)
+*x::PressOnce(ThisHotkey, CloseTab)
+*w::PressOnce(ThisHotkey, ToggleMaximize)
+*s::PressOnce(ThisHotkey, MinimizeWindow)
+*a::PressOnce(ThisHotkey, () => Send("#{Left}"))
+*d::PressOnce(ThisHotkey, () => Send("#{Right}"))
+*m::PressOnce(ThisHotkey, () => Send("#+{Right}"))
 
 *1::
 *2::
@@ -85,6 +95,62 @@ StepTab(forward) {
         Send(forward ? "^{PgDn}" : "^{PgUp}")
     else
         Send(forward ? "^{Tab}" : "^+{Tab}")
+}
+
+; Closes the current tab. Terminal and Zed's terminal pass Ctrl+W to the shell, and
+; Visual Studio does not always assign it, so those apps need other keys.
+CloseTab() {
+    if (WinActive("ahk_exe WindowsTerminal.exe"))
+        Send("^+w")
+    else if (WinActive("ahk_exe devenv.exe") || WinActive("ahk_exe Ssms.exe") || WinActive("ahk_exe zed.exe"))
+        Send("^{F4}")
+    else
+        Send("^w")
+}
+
+; --- Current window ---
+
+; Runs the action, then waits for the key to be released so key repeat is ignored
+PressOnce(hotkeyName, action) {
+    try action()
+    KeyWait(SubStr(hotkeyName, 2))
+}
+
+; Moves to the current program's next window on this desktop, wrapping around at the end
+NextAppWindow() {
+    current := WinExist("A")
+    if (!current)
+        return
+
+    ; A Map sorts its keys, so the order stays the same whichever window was used last
+    sorted := Map()
+    for hwnd in GetAppWindows("ahk_exe " WinGetProcessName(current), false)
+        sorted[hwnd] := true
+
+    first := 0, next := 0
+    for hwnd in sorted {
+        first := first || hwnd
+        if (!next && hwnd > current)
+            next := hwnd
+    }
+    target := next || first
+    if (target && target != current)
+        WinActivate(target)
+}
+
+; The style checks skip the desktop, the taskbar, and dialogs that cannot be resized
+ToggleMaximize() {
+    static WS_MAXIMIZEBOX := 0x10000
+    hwnd := WinGetID("A")
+    if (WinGetStyle(hwnd) & WS_MAXIMIZEBOX)
+        WinGetMinMax(hwnd) = 1 ? WinRestore(hwnd) : WinMaximize(hwnd)
+}
+
+MinimizeWindow() {
+    static WS_MINIMIZEBOX := 0x20000
+    hwnd := WinGetID("A")
+    if (WinGetStyle(hwnd) & WS_MINIMIZEBOX)
+        WinMinimize(hwnd)
 }
 
 ; --- Window switcher ---

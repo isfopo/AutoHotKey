@@ -48,7 +48,7 @@ Apps opened with the Caps Lock shortcuts will then also run as administrator.
 | `TiltDesktops.ahk` | Wheel tilt switches desktops; with the middle button held, it scrolls sideways |
 | `DesktopOverview.ahk` | Middle button tap opens the desktop overview |
 | `DragWindows.ahk` | `Win` + left-drag moves a window; `Win` + right-drag resizes it |
-| `CapsLockShortcuts.ahk` | Caps Lock layer: apps, and moving between windows, tabs, and desktops |
+| `CapsLockShortcuts.ahk` | Caps Lock layer: apps, and moving between windows, tabs, and desktops, and arranging windows |
 | `CheatSheet.ahk` | The list shown by `Caps Lock` + `/` |
 | `OverrideVolumeControls.ahk` | Volume keys send arrow keys in editors and terminals |
 

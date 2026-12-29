@@ -20,7 +20,7 @@ BuildCheatSheet() {
     left := [
         ["CAPS LOCK: APPS"],
         ["T", "Windows Terminal"],
-        ["S", "SSMS"],
+        ["Q", "SSMS"],
         ["V", "Visual Studio"],
         ["C", "Zed"],
         ["B", "Brave"],
@@ -31,6 +31,14 @@ BuildCheatSheet() {
         ["J  K", "Previous, next tab"],
         ["U  O", "Previous, next desktop"],
         ["1 to 9", "Go to that desktop"],
+        ["Space", "Last window"],
+        ["N", "App's next window"],
+        ["CAPS LOCK: CURRENT WINDOW"],
+        ["W", "Maximize or restore"],
+        ["S", "Minimize"],
+        ["A  D", "Snap left, right"],
+        ["M", "Move to next monitor"],
+        ["X", "Close tab"],
         ["CAPS LOCK: OTHER"],
         ["/", "This list"]
     ]
