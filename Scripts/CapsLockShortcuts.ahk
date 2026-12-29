@@ -12,6 +12,9 @@ A_MaxHotkeysPerInterval := 200
 switcherOpen := false
 OnExit(CloseSwitcher)
 
+; The monitor last used in the desktop overview, and a count that cancels older focus moves
+overviewMonitor := 0, overviewRequest := 0
+
 *CapsLock::return
 *CapsLock Up::CloseSwitcher()
 
@@ -26,16 +29,20 @@ OnExit(CloseSwitcher)
 *f::FocusOrRun("ahk_class CabinetWClass", "explorer.exe")
 
 ; Virtual desktops: previous, next
-*u::Send("^#{Left}")
-*o::Send("^#{Right}")
+*u::KeepOverview(() => Send("^#{Left}"))
+*o::KeepOverview(() => Send("^#{Right}"))
 
-; Tabs in the current app: previous, next
-*j::StepTab(false)
-*k::StepTab(true)
+; Desktop overview, the same as tapping the middle button
+*i::PressOnce(ThisHotkey, () => Send("#{Tab}"))
+
+; Tabs in the current app: previous, next. In the desktop overview: down, up.
+*j::IsOverviewOpen() ? StepOverview("{Down}") : StepTab(false)
+*k::IsOverviewOpen() ? StepOverview("{Up}") : StepTab(true)
 
 ; Window switcher (Alt+Tab): previous, next. Release Caps Lock to choose.
-*h::StepSwitcher("+{Tab}")
-*l::StepSwitcher("{Tab}")
+; In the desktop overview: left, right. Press Enter to choose.
+*h::IsOverviewOpen() ? StepOverview("{Left}") : StepSwitcher("+{Tab}")
+*l::IsOverviewOpen() ? StepOverview("{Right}") : StepSwitcher("{Tab}")
 
 ; Current window or tab. These act once per press, however long the key is held.
 *Space::PressOnce(ThisHotkey, () => Send("!{Tab}"))
@@ -62,7 +69,8 @@ OnExit(CloseSwitcher)
 *8::
 *9::
 {
-    JumpToDesktop(Integer(SubStr(ThisHotkey, 2)))
+    target := Integer(SubStr(ThisHotkey, 2))
+    KeepOverview(() => JumpToDesktop(target))
 }
 
 #HotIf
@@ -173,6 +181,128 @@ StepSwitcher(keys) {
     ; Caps Lock was released while this ran, so its release was handled too early
     if (!GetKeyState("CapsLock", "P"))
         CloseSwitcher()
+}
+
+; The Alt+Tab switcher can use the same window class, so rule that out first
+IsOverviewOpen() {
+    return !switcherOpen && WinActive("ahk_class XamlExplorerHostIslandWindow")
+}
+
+; Switches desktops from the overview, then goes back to the windows on the same monitor
+KeepOverview(switchDesktop) {
+    static Overview := "ahk_class XamlExplorerHostIslandWindow"
+    global overviewMonitor
+
+    if (!IsOverviewOpen()) {
+        switchDesktop()
+        return
+    }
+
+    CancelOverviewFocus()
+    focus := GetOverviewFocus()
+    if (focus.part = "windows")
+        overviewMonitor := focus.monitor
+
+    before := GetDesktops().current
+    switchDesktop()
+    deadline := A_TickCount + 300
+    while (GetDesktops().current = before && A_TickCount < deadline)
+        Sleep(10)
+
+    ; It usually stays open, and Win+Tab would then close it, so check first
+    if (WinWaitNotActive(Overview, , 0.1)) {
+        Send("#{Tab}")
+        WinWaitActive(Overview, , 1)
+    }
+
+    ; Give the new desktop's windows a moment to appear. Another switch restarts this.
+    SetTimer(FocusOverviewWindows, -150)
+}
+
+; Moves the selection in the overview, or goes back to the windows if they lost the focus
+StepOverview(key) {
+    CancelOverviewFocus()
+    if (GetOverviewFocus().part = "desktops")
+        FocusOverviewWindows()
+    else
+        Send(key)
+}
+
+CancelOverviewFocus() {
+    global overviewRequest
+    overviewRequest += 1
+    SetTimer(FocusOverviewWindows, 0)
+}
+
+; Switching desktops leaves the focus on the row of desktops, maybe on another monitor.
+; Tab goes through the controls on every monitor, so press it until the focus is on a
+; window on the last used monitor, or the first one found if that monitor has none.
+FocusOverviewWindows() {
+    global overviewRequest
+    request := overviewRequest += 1
+    focus := GetOverviewFocus(), firstFound := 0
+
+    Loop 15 {
+        if (request != overviewRequest || !IsOverviewOpen())
+            return
+        if (focus.part = "windows") {
+            if (!overviewMonitor || focus.monitor = overviewMonitor || focus.monitor = firstFound)
+                return
+            firstFound := firstFound || focus.monitor
+        }
+
+        Send("{Tab}")
+        previous := focus, deadline := A_TickCount + 150
+        Loop {
+            Sleep(10)
+            focus := GetOverviewFocus()
+        } until (focus.id != previous.id || focus.part != previous.part
+            || focus.monitor != previous.monitor || A_TickCount > deadline)
+    }
+}
+
+; Returns the focused control's id and monitor, and which part of the overview it is in:
+; "windows", "desktops", or "" if neither. Windows 11 uses these control names internally.
+GetOverviewFocus() {
+    static MONITOR_DEFAULTTONEAREST := 2
+    focus := { part: "", id: "", monitor: 0 }
+    try {
+        ; IUIAutomation::GetFocusedElement and get_ControlViewWalker
+        ComCall(8, GetUIAutomation(), "Ptr*", &ptr := 0)
+        element := ComValue(13, ptr)
+        ComCall(14, GetUIAutomation(), "Ptr*", &ptr := 0)
+        walker := ComValue(13, ptr)
+
+        rect := Buffer(16, 0)
+        ComCall(43, element, "Ptr", rect)  ; IUIAutomationElement::get_CurrentBoundingRectangle
+        focus.monitor := DllCall("MonitorFromRect", "Ptr", rect, "UInt", MONITOR_DEFAULTTONEAREST, "Ptr")
+
+        ; Look at the focused control, then at the ones that contain it
+        Loop 4 {
+            ComCall(29, element, "Ptr*", &ptr := 0)  ; IUIAutomationElement::get_CurrentAutomationId
+            id := ptr ? StrGet(ptr, "UTF-16") : ""
+            DllCall("oleaut32\SysFreeString", "Ptr", ptr)
+            if (A_Index = 1)
+                focus.id := id
+            if (id = "SwitchItemListControl")
+                focus.part := "windows"
+            else if (id = "DesktopsListScrollViewer")
+                focus.part := "desktops"
+            if (focus.part)
+                break
+
+            ComCall(3, walker, "Ptr", element, "Ptr*", &ptr := 0)  ; GetParentElement
+            if (!ptr)
+                break
+            element := ComValue(13, ptr)
+        }
+    }
+    return focus
+}
+
+GetUIAutomation() {
+    static uia := ComObject("{ff48dba4-60ef-4201-aa87-54103eef594e}", "{30cbe57d-d9d0-452a-ab13-7ac5ac4825ee}")
+    return uia
 }
 
 ; Letting go of Alt switches to the selected window

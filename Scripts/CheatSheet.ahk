@@ -30,6 +30,8 @@ BuildCheatSheet() {
         ["H  L", "Switcher: previous, next"],
         ["J  K", "Previous, next tab"],
         ["U  O", "Previous, next desktop"],
+        ["I", "Desktop overview"],
+        ["I, then H  J  K  L", "Pick window, then Enter"],
         ["N  M", "Back, forward"],
         ["1 to 9", "Go to that desktop"],
         ["Space", "Last window"],
