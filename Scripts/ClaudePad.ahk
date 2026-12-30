@@ -2,7 +2,7 @@
 #SingleInstance Force
 
 ; Shows which Claude Code and opencode sessions need you, in a strip at the bottom center of the main monitor.
-; Numpad / opens it with every session. Press 1 to 9 to go to one, or / again to close it.
+; Numpad / opens it with every session. Press 1 to 9 to go to one, or any other key or click to close it.
 ; It also shows the oldest permission request in full: + approves it and - denies it.
 ; ClaudeHook.ahk and OpencodePad.js supply the states. The README explains how to connect them.
 claudePadOpen := false
@@ -37,7 +37,42 @@ NumpadSub::
 
 SetClaudePadOpen(open) {
     global claudePadOpen := open
+    WatchForClose(open)
     UpdateClaudePad()
+}
+
+; Closes the strip on any key or click that has no use in it. It still reaches the active app,
+; except Esc, which would interrupt a session.
+WatchForClose(watch) {
+    static keys := 0
+    if (!keys) {
+        keys := InputHook("L0 V")
+        keys.KeyOpt("{All}", "+N")
+        keys.KeyOpt("{Escape}", "-V +S")
+        keys.OnKeyDown := (*) => SetClaudePadOpen(false)
+    }
+    if (watch) {
+        WasPressed()  ; Forget earlier clicks
+        keys.Start()
+    } else
+        keys.Stop()
+    SetTimer(CloseOnPress, watch ? 20 : 0)
+}
+
+CloseOnPress() {
+    if (WasPressed())
+        SetClaudePadOpen(false)
+}
+
+; Checks what InputHook cannot see: the mouse, and Caps Lock, which is a hotkey.
+; This does not use hotkeys, because they would replace those of the other scripts.
+WasPressed() {
+    static buttons := Map("LButton", 1, "RButton", 2, "MButton", 4, "XButton1", 5, "XButton2", 6)
+    pressed := GetKeyState("CapsLock", "P")
+    for button, code in buttons
+        if (DllCall("GetAsyncKeyState", "Int", code, "Short") || GetKeyState(button, "P"))  ; Also catches a quick click since the last check
+            pressed := true
+    return pressed
 }
 
 ; Answers the request on screen. ClaudeHook.ahk or OpencodePad.js is waiting for its file to be renamed.
@@ -249,6 +284,7 @@ GoToSessionNumber(number) {
             GoToSession(session)
             return
         }
+    SetClaudePadOpen(false)
 }
 
 GoToSession(session) {
@@ -452,7 +488,7 @@ BuildClaudeStrip(rows, request := 0) {
     }
     if (claudePadOpen && rows.Length) {
         y := 16 + rows.Length * 24
-        keys := "1 to 9: go to session     /: close"
+        keys := "1 to 9: go to session     Any other key: close"
         if (request) {
             strip.SetFont("s10 bold cFFD43B", "Segoe UI")
             strip.AddText("x56 y" (y + 4), "Request from session " request["number"])
