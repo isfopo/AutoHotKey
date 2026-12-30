@@ -54,7 +54,7 @@ AnswerRequest(answer) {
 
 ; --- Sessions ---
 
-; Reads the session files, oldest session first. Each keeps its number until it closes.
+; Reads the session files, in order of number. Each session keeps its number until it closes.
 GetClaudeSessions() {
     static numbers := Map()
     found := Map()
@@ -81,7 +81,7 @@ GetClaudeSessions() {
     for id, slot in numbers.Clone()
         found.Has(id) ? used[slot] := true : numbers.Delete(id)
 
-    sessions := []
+    numbered := Map()  ; A Map goes through its numbers in order
     Loop Parse Sort(RTrim(sorted, "`n")), "`n" {
         if (!A_LoopField)
             continue
@@ -93,8 +93,11 @@ GetClaudeSessions() {
             numbers[session["id"]] := slot, used[slot] := true
         }
         session["number"] := numbers[session["id"]]
-        sessions.Push(session)
+        numbered[session["number"]] := session
     }
+    sessions := []
+    for slot, session in numbered
+        sessions.Push(session)
     return sessions
 }
 
