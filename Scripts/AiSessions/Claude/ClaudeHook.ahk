@@ -3,8 +3,8 @@
 #NoTrayIcon
 
 ; Claude Code runs this on its hook events (see the README). It saves what each session
-; is doing to small files, which ClaudePad.ahk reads. Main.ahk must not include it.
-; For a permission request it waits, so ClaudePad can answer. Claude shows its usual
+; is doing to small files, which SessionPad.ahk reads. Main.ahk must not include it.
+; For a permission request it waits, so SessionPad can answer. Claude shows its usual
 ; prompt at the same time, and uses whichever answer comes first.
 OnError((*) => ExitApp(0))  ; Never show an error in the middle of a Claude session
 HandleHookEvent(FileOpen("*", "r", "UTF-8").Read())
@@ -75,7 +75,7 @@ SaveSession(path, input, state, detail, claude, host, started) {
 
 ; --- Permission requests ---
 
-; Saves the request, then waits for ClaudePad to rename its file to .allow, .always or .deny.
+; Saves the request, then waits for SessionPad to rename its file to .allow, .always or .deny.
 ; Stops when the file is gone, because the request was answered at the prompt.
 WaitForAnswer(input, folder, id, agent, old) {
     ; Nobody is watching an unattended run, so do not hold it up
@@ -200,7 +200,7 @@ WriteFields(path, fields) {
         text .= name "=" StrReplace(StrReplace(value, "`r"), "`n", Chr(1)) "`n"
     SplitPath(path, , &folder)
     DirCreate(folder)
-    ; Write it elsewhere first, so ClaudePad never reads half a file
+    ; Write it elsewhere first, so SessionPad never reads half a file
     temp := path "." ProcessExist() ".tmp"
     FileAppend(text, temp, "UTF-8-RAW")
     FileMove(temp, path, true)

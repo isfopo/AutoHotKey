@@ -43,19 +43,41 @@ Apps opened with the Caps Lock shortcuts will then also run as administrator.
 
 ## Scripts
 
-| File | What it does |
-|---|---|
+### `Scripts\`
+
+| Script | What it does |
+| --- | --- |
 | `ReloadOnSave.ahk` | Reloads everything when a script is saved |
+| `CheatSheet.ahk` | The list shown by `Caps Lock` + `/` |
+
+### `Scripts\Navigation\`
+
+| Script | What it does |
+| --- | --- |
+| `CapsLockShortcuts.ahk` | Caps Lock layer: apps, and moving between windows, tabs, and desktops, and arranging windows |
+| `DesktopOverview.ahk` | Middle button tap opens the desktop overview |
 | `SwitchDesktops.ahk` | Middle button + Back/Forward switches desktops |
 | `TiltDesktops.ahk` | Wheel tilt switches desktops; with the middle button held, it scrolls sideways |
-| `DesktopOverview.ahk` | Middle button tap opens the desktop overview |
 | `DragWindows.ahk` | `Win` + left-drag moves a window; `Win` + right-drag resizes it |
-| `CapsLockShortcuts.ahk` | Caps Lock layer: apps, and moving between windows, tabs, and desktops, and arranging windows |
-| `CheatSheet.ahk` | The list shown by `Caps Lock` + `/` |
-| `ClaudePad.ahk` | Shows which Claude Code and opencode sessions need you; numpad `/` lists them all |
-| `ClaudeHook.ahk` | Run by Claude Code to tell `ClaudePad.ahk` what each session is doing; not part of `Main.ahk` |
-| `OpencodePad.js` | Run by opencode to do the same for its sessions |
+
+### `Scripts\Volume\`
+
+| Script | What it does |
+| --- | --- |
 | `OverrideVolumeControls.ahk` | Volume keys send arrow keys in editors and terminals |
+
+### `Scripts\AiSessions\`
+
+| Script | What it does |
+| --- | --- |
+| `SessionPad.ahk` | Numpad keys that show the Claude Code and opencode sessions, go to one, and answer its requests |
+| `SessionStrip.ahk` | Draws the strip |
+| `Sessions.ahk` | Reads all sessions and works out which need you |
+| `GoToSession.ahk` | Finds a session's window and Terminal tab |
+| `Claude/ClaudeSessions.ahk` | Reads the Claude Code sessions |
+| `Claude/ClaudeHook.ahk` | Run by Claude Code to save what each session is doing; not part of `Main.ahk` |
+| `Opencode/OpencodeSessions.ahk` | Reads the opencode sessions |
+| `Opencode/OpencodePad.js` | Run by opencode to do the same for its sessions |
 
 ## Claude Code and opencode sessions
 
@@ -77,7 +99,7 @@ Add this entry to `hooks` in `~/.claude/settings.json` for each of these events:
     {
       "type": "command",
       "command": "C:/path/to/AutoHotkey/v2/AutoHotkey64.exe",
-      "args": ["/ErrorStdOut", "C:/path/to/AutoHotKey/Scripts/ClaudeHook.ahk"],
+      "args": ["/ErrorStdOut", "C:/path/to/AutoHotKey/Scripts/AiSessions/Claude/ClaudeHook.ahk"],
       "async": true,
       "timeout": 10
     }
@@ -90,10 +112,14 @@ Add this entry to `hooks` in `~/.claude/settings.json` for each of these events:
 This needs opencode 2. Create `~/.config/opencode/plugins/claude-pad/tui.js` with the full path of this repo, then restart any open opencode windows:
 
 ```js
-export { default } from "file:///C:/path/to/AutoHotKey/Scripts/OpencodePad.js"
+export { default } from "file:///C:/path/to/AutoHotKey/Scripts/AiSessions/Opencode/OpencodePad.js"
 ```
 
 opencode reopens old session tabs, so the strip leaves out idle ones that no window is showing.
+
+### Support another AI tool
+
+Add a folder for it next to `Claude` and `Opencode`, and call its functions from `Sessions.ahk`.
 
 ### Where states are kept
 
@@ -102,7 +128,7 @@ Session states are kept in `%LOCALAPPDATA%\ClaudePad`, including the command wai
 ## Making changes
 
 - Saving any script reloads `Main.ahk` automatically.
-- To add a script, put it in `Scripts\` and add an `#Include` line to `Main.ahk`, above `OverrideVolumeControls.ahk`.
+- To add a script, put it in the folder it belongs to under `Scripts\` and add an `#Include` line to `Main.ahk`, above `OverrideVolumeControls.ahk`.
 - App paths are set in `CapsLockShortcuts.ahk`. Adjust them if your apps are installed elsewhere.
 - When you change a shortcut, update `CheatSheet.ahk` too.
 

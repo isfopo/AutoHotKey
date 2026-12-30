@@ -1,5 +1,5 @@
 // Runs inside each opencode window (see the README). It saves what that window's sessions are
-// doing to small files for ClaudePad.ahk, passes on its answers to permission requests, and
+// doing to small files for SessionPad.ahk, passes on its answers to permission requests, and
 // switches to a session when asked. The files are like those of ClaudeHook.ahk.
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { basename, join } from "node:path"
@@ -7,7 +7,7 @@ import { basename, join } from "node:path"
 const folder = join(process.env.LOCALAPPDATA ?? "", "ClaudePad")
 const maxLength = 1000
 const maxLines = 15
-const decisions = { deny: "reject", allow: "once", always: "always" } // What ClaudePad and opencode call each answer
+const decisions = { deny: "reject", allow: "once", always: "always" } // What SessionPad and opencode call each answer
 
 export default {
   id: "claude-pad",
@@ -157,7 +157,7 @@ export default {
       return message?.content?.find((part) => part.type === "tool" && part.id === source.id)
     }
 
-    // ClaudePad answers by renaming the request's file
+    // SessionPad answers by renaming the request's file
     function answerRequests() {
       for (const [requestID, request] of requests) {
         const answer = Object.keys(decisions).find((name) => existsSync(`${request.base}.${name}`))
@@ -182,7 +182,7 @@ export default {
       if (!existsSync(path)) return
       const sessionID = readFileSync(path, "utf8").trim()
       if (!ui.tabs.enabled() || !ui.tabs.focus(sessionID)) ui.router.navigate({ type: "session", sessionID })
-      remove(path) // Tells ClaudePad that it is done
+      remove(path) // Tells SessionPad that it is done
     }
 
     function cleanUp() {
@@ -205,13 +205,13 @@ function sessionPath(id) {
   return join(folder, `${id}.${process.pid}.opencode`)
 }
 
-// Writes name=value lines, only when they have changed. ClaudePad may have marked a session as viewed.
+// Writes name=value lines, only when they have changed. SessionPad may have marked a session as viewed.
 function save(path, saved, fields) {
   const text = Object.entries(fields)
     .map(([name, value]) => `${name}=${String(value).replaceAll("\r", "").replaceAll("\n", "\x01")}\n`)
     .join("")
   if (text === saved.text) return
-  // Write it elsewhere first, so ClaudePad never reads half a file
+  // Write it elsewhere first, so SessionPad never reads half a file
   writeFileSync(`${path}.tmp`, text)
   renameSync(`${path}.tmp`, path)
   saved.text = text
