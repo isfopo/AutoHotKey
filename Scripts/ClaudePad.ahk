@@ -251,9 +251,9 @@ IsClaudeRunning(pid) {
 }
 
 ; Sessions that need you and are not already in front of you: requests first, then the longest wait
-GetWaitingSessions() {
+GetWaitingSessions(sessions) {
     waiting := []
-    for session in GetClaudeSessions() {
+    for session in sessions {
         if (!InStr("approval,finished,error", session["state"]))
             continue
         if (IsSessionInFront(session)) {
@@ -299,6 +299,7 @@ MarkSessionViewed(session) {
             return  ; It has just changed
         FileAppend(StrReplace(text, "`nstate=" session["state"] "`n", "`nstate=idle`n"), session["path"] ".tmp", "UTF-8-RAW")
         FileMove(session["path"] ".tmp", session["path"], true)
+        session["state"] := "idle"
     }
 }
 
@@ -428,8 +429,13 @@ SelectOnlyTab(window, title) {
 UpdateClaudePad() {
     global claudePadRequest
     static strip := 0, shown := ""
-    waiting := GetWaitingSessions()
-    sessions := claudePadOpen ? GetClaudeSessions() : waiting
+    sessions := GetClaudeSessions()
+    apps := Map()
+    for session in sessions
+        apps[session["app"]] := true
+    waiting := GetWaitingSessions(sessions)
+    if (!claudePadOpen)
+        sessions := waiting
 
     ; Only an open strip shows a request in full, so only then can it be answered
     oldest := claudePadOpen ? GetOldestRequest(sessions) : 0
@@ -439,11 +445,11 @@ UpdateClaudePad() {
 
     notice := A_TickCount < claudePadNotice.until ? claudePadNotice : 0
     rows := []
-    contents := claudePadOpen path "|" (notice ? notice.text : "") "`n"
+    contents := claudePadOpen path "|" (notice ? notice.text : "") "|" apps.Count "`n"
     for session in sessions {
-        row := DescribeSession(session)
+        row := DescribeSession(session, path)
         rows.Push(row)
-        contents .= row.number "|" row.name "|" row.app "|" row.text "`n"
+        contents .= row.number "|" row.status "|" row.project "|" row.name "|" row.app "|" row.detail "`n"
     }
     if (contents = shown)
         return
@@ -451,7 +457,7 @@ UpdateClaudePad() {
 
     previous := strip, strip := 0
     if (rows.Length || claudePadOpen || notice)
-        strip := BuildClaudeStrip(rows, oldest, notice)
+        strip := BuildClaudeStrip(rows, apps.Count > 1, oldest, notice)
     if (previous)
         previous.Destroy()
 }
@@ -465,39 +471,48 @@ GetOldestRequest(sessions) {
             if (!hook || !ProcessExist(hook) || (oldest && request["time"] >= oldest["time"]))
                 continue
             oldest := request
-            oldest["number"] := session["number"]
+            oldest["from"] := session["number"] ": " session["name"] ", " GetSessionName(session)
         }
     }
     return oldest
 }
 
-DescribeSession(session) {
+; shownPath is the request that the strip shows in full, so the row does not need to repeat it
+DescribeSession(session, shownPath := "") {
     static colors := Map("approval", "FFD43B", "working", "89B4FA", "finished", "A6E3A1", "error", "F38BA8", "idle", "7F849C")
-    static labels := Map("approval", "needs you", "working", "working", "finished", "finished", "error", "stopped by an error", "idle", "idle")
-    state := session["state"]
-    text := state = "approval" && session["detail"] ? session["detail"] : labels[state]
-    ; The tab title says what the conversation is about. Leave out its changing symbol.
-    if (claudePadOpen && state != "approval" && (session["app"] = "opencode" || IsTerminalSession(session))) {
-        topic := session["app"] = "opencode" ? session["topic"] : RegExReplace(GetSessionTab(session).title, "^[^\w]+")
-        if (topic != "")
-            text .= ": " topic
-    }
-    more := session["requests"].Length > 1 ? " (+" session["requests"].Length - 1 " more)" : ""
-    if (StrLen(text more) > 60)
-        text := SubStr(text, 1, 57 - StrLen(more)) "..."
-    text .= more
-    name := session["name"]
-    if (StrLen(name) > 32)
-        name := SubStr(name, 1, 29) "..."
-    return {number: session["number"], name: name, app: session["app"], text: text, color: colors[state]}
+    static labels := Map("approval", "needs you", "working", "working", "finished", "finished", "error", "error", "idle", "idle")
+    state := session["state"], requests := session["requests"]
+    detail := state = "approval" ? session["detail"] : ""
+    if (requests.Length && requests[1]["path"] = shownPath)
+        detail := ""
+    if (requests.Length > 1)
+        detail := detail ? "(1 of " requests.Length ") " detail : "(+" requests.Length - 1 " more)"
+    return {number: session["number"], status: labels[state], color: colors[state], project: session["name"],
+        name: GetSessionName(session), app: session["app"], detail: detail}
 }
 
-BuildClaudeStrip(rows, request := 0, notice := 0) {
+; What the conversation is about. Claude Code keeps this in a file for each running session.
+GetSessionName(session) {
+    if (session["app"] = "opencode")
+        return session["topic"] || "New session"
+    try {
+        text := FileRead(EnvGet("USERPROFILE") "\.claude\sessions\" session["claude"] ".json", "UTF-8")
+        if (InStr(text, '"' session["id"] '"') && RegExMatch(text, '"name"\s*:\s*"((?:[^"\\]|\\.)+)"', &match))
+            return RegExReplace(match[1], "\\(.)", "$1")
+    }
+    ; Otherwise use the tab title, without its changing symbol
+    if (IsTerminalSession(session))
+        return RegExReplace(GetSessionTab(session).title, "^[^\w]+") || "New session"
+    return "New session"
+}
+
+BuildClaudeStrip(rows, showApp, request := 0, notice := 0) {
     ; E0x20 lets clicks pass through
     strip := Gui("+AlwaysOnTop -Caption +ToolWindow +E0x20", "Claude sessions")
     strip.BackColor := "1E1E2E"
     strip.MarginX := 16, strip.MarginY := 12
     top := 12
+    width := showApp ? 730 : 658  ; Of everything right of the dots
     if (notice) {
         strip.SetFont("s11 bold c" notice.color, "Segoe UI")
         strip.AddText("x16 y" top " 0x80", notice.text)
@@ -507,33 +522,43 @@ BuildClaudeStrip(rows, request := 0, notice := 0) {
         strip.SetFont("s10 norm cCDD6F4", "Segoe UI")
         strip.AddText("x16 y" top, "No sessions yet")
     }
+    y := top
     for row in rows {
-        y := top + (A_Index - 1) * 24
+        ; SS_NOPREFIX (0x80), so & is shown, and SS_ENDELLIPSIS (0x4000) for text that does not fit
         strip.SetFont("s10 bold cFFFFFF", "Segoe UI")
         strip.AddText("x16 y" y " w20", row.number)
         strip.SetFont("s14 norm c" row.color, "Segoe UI")
         strip.AddText("x34 y" (y - 5) " w18", "●")
-        strip.SetFont("s10 bold cFFFFFF", "Segoe UI")
-        strip.AddText("x56 y" y " w250 0x80", row.name)  ; SS_NOPREFIX, so & is shown
-        strip.SetFont("s9 norm c7F849C", "Segoe UI")
-        strip.AddText("x316 y" (y + 1) " w64", row.app)
         strip.SetFont("s10 norm c" row.color, "Segoe UI")
-        strip.AddText("x384 y" y " w400 0x80", row.text)
+        strip.AddText("x56 y" y " w80", row.status)
+        strip.SetFont("s10 bold cFFFFFF", "Segoe UI")
+        strip.AddText("x144 y" y " w240 h20 0x4080", row.project)
+        strip.SetFont("s10 norm cCDD6F4", "Segoe UI")
+        strip.AddText("x394 y" y " w320 h20 0x4080", row.name)
+        strip.SetFont("s9 norm c7F849C", "Segoe UI")
+        if (showApp)
+            strip.AddText("x726 y" (y + 1) " w60", row.app)
+        y += 24
+        if (row.detail) {
+            strip.SetFont("s9 norm c" row.color, "Segoe UI")
+            strip.AddText("x144 y" (y - 2) " w" (width - 88) " h18 0x4080", row.detail)
+            y += 20
+        }
     }
     if (claudePadOpen && rows.Length) {
-        y := top + 4 + rows.Length * 24
+        y += 4
         keys := "1 to 9: go to session     Any other key: close"
         if (request) {
             strip.SetFont("s10 bold cFFD43B", "Segoe UI")
-            strip.AddText("x56 y" (y + 4), "Request from session " request["number"])
+            strip.AddText("x56 y" (y + 4) " w" width " h20 0x4080", "Request from " request["from"])
             strip.SetFont("s10 norm cFFFFFF", "Consolas")
-            box := strip.AddText("x56 y" (y + 28) " w728 0x80", request["full"])
+            box := strip.AddText("x56 y" (y + 28) " w" width " 0x80", request["full"])
             box.GetPos(, &boxTop, , &boxHeight)
             y := boxTop + boxHeight + 10
             always := request.Get("always", "")
             if (always) {
                 strip.SetFont("s9 norm cCDD6F4", "Segoe UI")
-                box := strip.AddText("x56 y" y " w728 0x80", "Shift and + would always allow " always)
+                box := strip.AddText("x56 y" y " w" width " 0x80", "Shift and + would always allow " always)
                 box.GetPos(, &boxTop, , &boxHeight)
                 y := boxTop + boxHeight + 10
             }

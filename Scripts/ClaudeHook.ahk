@@ -67,8 +67,8 @@ HandleHookEvent(input) {
 }
 
 SaveSession(path, input, state, detail, claude, host, started) {
-    cwd := GetJsonText(input, "cwd")
-    SplitPath(RTrim(cwd, "\/"), &name)
+    cwd := EnvGet("CLAUDE_PROJECT_DIR") || GetJsonText(input, "cwd")  ; The current folder can change
+    SplitPath(RTrim(StrReplace(cwd, "/", "\"), "\"), &name)
     WriteFields(path, Map("state", state, "name", OneLine(name || cwd), "detail", OneLine(detail),
         "claude", claude, "host", host, "started", started || A_NowUTC, "time", A_NowUTC))
 }

@@ -63,6 +63,8 @@ A strip at the bottom center of the main monitor shows the sessions that need ap
 
 While it is open, it also shows the oldest permission request in full: `+` approves it once and `-` denies it, which stops the session like answering No. `Shift` + `+` also allows requests like it from now on; the strip shows the exact rule first, if there is one. The usual prompt stays in the session, and whichever is answered first counts. Questions with choices, plans, and requests over 15 lines or 1,000 characters have to be answered in the session.
 
+Each row shows the status, project, and session name, and the app if both Claude Code and opencode have sessions open.
+
 Colors: yellow needs your input, green has finished, blue is working, red stopped with an error, and gray is idle.
 
 ### Connect Claude Code
