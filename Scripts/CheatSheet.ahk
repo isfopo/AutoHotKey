@@ -57,7 +57,7 @@ BuildCheatSheet() {
         ["Up / Down", "Arrow up / down"],
         ["+ Shift / Ctrl / Alt", "Same, with that key"],
         ["+ Mute", "Alt + arrow"],
-        ["CLAUDE CODE: NUMPAD"],
+        ["CLAUDE, OPENCODE: NUMPAD"],
         ["/", "Open, close session list"],
         ["/, then 1 to 9", "Go to that session"],
         ["/, then +  -", "Approve, deny request"]

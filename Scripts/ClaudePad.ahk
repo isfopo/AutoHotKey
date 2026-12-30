@@ -1,10 +1,10 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
 
-; Shows which Claude Code sessions need you, in a strip at the bottom center of the main monitor.
+; Shows which Claude Code and opencode sessions need you, in a strip at the bottom center of the main monitor.
 ; Numpad / opens it with every session. Press 1 to 9 to go to one, or / again to close it.
 ; It also shows the oldest permission request in full: + approves it and - denies it.
-; ClaudeHook.ahk supplies the states. The README explains how to connect it to Claude Code.
+; ClaudeHook.ahk and OpencodePad.js supply the states. The README explains how to connect them.
 claudePadOpen := false
 claudePadRequest := {path: "", since: 0}  ; The request that + and - answer
 SetTimer(UpdateClaudePad, 500)
@@ -40,7 +40,7 @@ SetClaudePadOpen(open) {
     UpdateClaudePad()
 }
 
-; Answers the request on screen. ClaudeHook.ahk is waiting for its file to be renamed.
+; Answers the request on screen. ClaudeHook.ahk or OpencodePad.js is waiting for its file to be renamed.
 AnswerRequest(answer) {
     ; Ignore a press meant for the request that was here a moment ago
     if (A_TickCount - claudePadRequest.since < 500)
@@ -57,23 +57,25 @@ AnswerRequest(answer) {
 ; Reads the session files, oldest session first. Each keeps its number until it closes.
 GetClaudeSessions() {
     static numbers := Map()
-    sorted := ""
     found := Map()
     Loop Files EnvGet("LOCALAPPDATA") "\ClaudePad\*.txt" {
         try {
             session := ReadSessionFile(A_LoopFileFullPath)
-            session["id"] := SubStr(A_LoopFileName, 1, -4), session["requests"] := []
+            session["id"] := SubStr(A_LoopFileName, 1, -4), session["requests"] := [], session["app"] := "claude"
             session["claude"] := Integer(session["claude"]), session["host"] := Integer(session["host"])
             if (!IsClaudeRunning(session["claude"])) {
                 FileDelete(A_LoopFileFullPath)
                 continue
             }
-            sorted .= session["started"] " " session["id"] "`n"
             found[session["id"]] := session
         }
     }
-
+    AddOpencodeSessions(found)
     AddRequests(found)
+
+    sorted := ""
+    for id, session in found
+        sorted .= session["started"] " " id "`n"
 
     used := Map()
     for id, slot in numbers.Clone()
@@ -96,6 +98,53 @@ GetClaudeSessions() {
     return sessions
 }
 
+; Every opencode window in a folder has the same sessions, so use the window that shows it, if any
+AddOpencodeSessions(sessions) {
+    Loop Files EnvGet("LOCALAPPDATA") "\ClaudePad\*.opencode" {
+        try {
+            session := ReadSessionFile(A_LoopFileFullPath)
+            id := StrSplit(A_LoopFileName, ".")[1]
+            session["id"] := id, session["requests"] := [], session["app"] := "opencode"
+            session["claude"] := Integer(session["claude"]), session["active"] := Integer(session["active"])
+            if (!IsClaudeRunning(session["claude"])) {
+                FileDelete(A_LoopFileFullPath)
+                continue
+            }
+            if (!session["host"] := GetHost(session["claude"]))
+                continue
+            if (sessions.Has(id)) {
+                other := sessions[id]
+                started := Min(session["started"], other["started"])
+                if (session["active"] && !other["active"])
+                    sessions[id] := session
+                sessions[id]["started"] := started
+            } else
+                sessions[id] := session
+        }
+    }
+}
+
+; Finds the app whose window this program is in
+GetHost(pid) {
+    static WS_VISIBLE := 0x10000000
+    static hosts := Map()
+    if (hosts.Has(pid) && ProcessExist(hosts[pid]))
+        return hosts[pid]
+    DetectHiddenWindows(true)  ; Include windows on other virtual desktops
+    try {
+        if (window := GetSessionTab(Map("claude", pid)).window)
+            return hosts[pid] := WinGetPID(window)
+        parent := pid
+        Loop 12 {
+            for hwnd in WinGetList("ahk_pid " parent)
+                if (WinGetStyle(hwnd) & WS_VISIBLE && WinGetTitle(hwnd) != "")
+                    return hosts[pid] := parent
+            parent := ProcessGetParent(parent)
+        }
+    }
+    return 0
+}
+
 ; Gives each session its permission requests, oldest first
 AddRequests(sessions) {
     requests := Map()
@@ -113,6 +162,8 @@ AddRequests(sessions) {
         if (!sessions.Has(id))
             continue
         session := sessions[id]
+        if (session["app"] = "opencode" && request["claude"] != session["claude"])
+            continue  ; The same request, from another window
         session["requests"].Push(request)
         if (session["requests"].Length = 1)
             session["state"] := "approval", session["detail"] := request["detail"], session["time"] := request["time"]
@@ -127,10 +178,10 @@ ReadSessionFile(path) {
     return fields
 }
 
-; Closing a terminal can end a session without telling the hook
+; Closing a terminal can end a session without removing its files
 IsClaudeRunning(pid) {
     try
-        return ProcessGetName(Integer(pid)) = "claude.exe"
+        return ProcessGetName(Integer(pid)) ~= "i)^(claude|opencode)\.exe$"
     return false
 }
 
@@ -166,7 +217,7 @@ IsTerminalSession(session) {
 
 IsSessionInFront(session) {
     try {
-        if (WinGetPID("A") != session["host"])
+        if (WinGetPID("A") != session["host"] || (session["app"] = "opencode" && !session["active"]))
             return false
         return !IsTerminalSession(session) || WinGetTitle("A") == GetSessionTab(session).title
     }
@@ -180,7 +231,7 @@ MarkSessionViewed(session) {
     try {
         text := FileRead(session["path"], "UTF-8")
         if (!InStr(text, "`ntime=" session["time"] "`n"))
-            return  ; The hook has just changed it
+            return  ; It has just changed
         FileAppend(StrReplace(text, "`nstate=" session["state"] "`n", "`nstate=idle`n"), session["path"] ".tmp", "UTF-8-RAW")
         FileMove(session["path"] ".tmp", session["path"], true)
     }
@@ -198,6 +249,8 @@ GoToSessionNumber(number) {
 }
 
 GoToSession(session) {
+    if (session["app"] = "opencode" && !session["active"])
+        SwitchOpencodeSession(session)
     if (IsTerminalSession(session)) {
         tab := GetSessionTab(session)
         if (tab.window) {
@@ -213,6 +266,21 @@ GoToSession(session) {
             WinActivate(hwnd)
             return
         }
+    }
+}
+
+; Asks OpencodePad.js to show the session in its window, and waits until it has
+SwitchOpencodeSession(session) {
+    path := EnvGet("LOCALAPPDATA") "\ClaudePad\" session["claude"] ".go"
+    try {
+        FileAppend(session["id"], path ".tmp", "UTF-8-RAW")
+        FileMove(path ".tmp", path, true)
+        Loop 20 {
+            Sleep(50)
+            if (!FileExist(path))
+                break
+        }
+        Sleep(100)  ; Let the tab title change
     }
 }
 
@@ -308,7 +376,7 @@ UpdateClaudePad() {
     for session in sessions {
         row := DescribeSession(session)
         rows.Push(row)
-        contents .= row.number "|" row.name "|" row.text "`n"
+        contents .= row.number "|" row.name "|" row.app "|" row.text "`n"
     }
     if (contents = shown)
         return
@@ -321,12 +389,13 @@ UpdateClaudePad() {
         previous.Destroy()
 }
 
-; Leaves out those that ClaudeHook.ahk is not waiting on, such as a question with choices or a command too long to show
+; Leaves out those that cannot be answered here, such as a question with choices or a command too long to show
 GetOldestRequest(sessions) {
     oldest := 0
     for session in sessions {
         for request in session["requests"] {
-            if (!ProcessExist(Integer(request["hook"])) || (oldest && request["time"] >= oldest["time"]))
+            hook := Integer(request["hook"])
+            if (!hook || !ProcessExist(hook) || (oldest && request["time"] >= oldest["time"]))
                 continue
             oldest := request
             oldest["number"] := session["number"]
@@ -341,8 +410,8 @@ DescribeSession(session) {
     state := session["state"]
     text := state = "approval" && session["detail"] ? session["detail"] : labels[state]
     ; The tab title says what the conversation is about. Leave out its changing symbol.
-    if (claudePadOpen && state != "approval" && IsTerminalSession(session)) {
-        topic := RegExReplace(GetSessionTab(session).title, "^[^\w]+")
+    if (claudePadOpen && state != "approval" && (session["app"] = "opencode" || IsTerminalSession(session))) {
+        topic := session["app"] = "opencode" ? session["topic"] : RegExReplace(GetSessionTab(session).title, "^[^\w]+")
         if (topic != "")
             text .= ": " topic
     }
@@ -353,7 +422,7 @@ DescribeSession(session) {
     name := session["name"]
     if (StrLen(name) > 32)
         name := SubStr(name, 1, 29) "..."
-    return {number: session["number"], name: name, text: text, color: colors[state]}
+    return {number: session["number"], name: name, app: session["app"], text: text, color: colors[state]}
 }
 
 BuildClaudeStrip(rows, request := 0) {
@@ -363,7 +432,7 @@ BuildClaudeStrip(rows, request := 0) {
     strip.MarginX := 16, strip.MarginY := 12
     if (!rows.Length) {
         strip.SetFont("s10 norm cCDD6F4", "Segoe UI")
-        strip.AddText("x16 y12", "No Claude sessions yet")
+        strip.AddText("x16 y12", "No sessions yet")
     }
     for row in rows {
         y := 12 + (A_Index - 1) * 24
@@ -373,8 +442,10 @@ BuildClaudeStrip(rows, request := 0) {
         strip.AddText("x34 y" (y - 5) " w18", "●")
         strip.SetFont("s10 bold cFFFFFF", "Segoe UI")
         strip.AddText("x56 y" y " w250 0x80", row.name)  ; SS_NOPREFIX, so & is shown
+        strip.SetFont("s9 norm c7F849C", "Segoe UI")
+        strip.AddText("x316 y" (y + 1) " w64", row.app)
         strip.SetFont("s10 norm c" row.color, "Segoe UI")
-        strip.AddText("x316 y" y " w400 0x80", row.text)
+        strip.AddText("x384 y" y " w400 0x80", row.text)
     }
     if (claudePadOpen && rows.Length) {
         y := 16 + rows.Length * 24
@@ -383,7 +454,7 @@ BuildClaudeStrip(rows, request := 0) {
             strip.SetFont("s10 bold cFFD43B", "Segoe UI")
             strip.AddText("x56 y" (y + 4), "Request from session " request["number"])
             strip.SetFont("s10 norm cFFFFFF", "Consolas")
-            box := strip.AddText("x56 y" (y + 28) " w660 0x80", request["full"])
+            box := strip.AddText("x56 y" (y + 28) " w728 0x80", request["full"])
             box.GetPos(, &boxTop, , &boxHeight)
             y := boxTop + boxHeight + 10
             keys := "+: approve     -: deny     " keys
