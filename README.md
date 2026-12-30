@@ -61,7 +61,7 @@ Apps opened with the Caps Lock shortcuts will then also run as administrator.
 
 A strip at the bottom center of the main monitor shows the sessions that need approval, have finished, or stopped with an error. Press numpad `/` to open it with every session, then `1` to `9` on the numpad to go to one. Any other key or click closes it and still reaches the active app, except `Esc`, which only closes it.
 
-While it is open, it also shows the oldest permission request in full: `+` approves it once and `-` denies it, which stops the session like answering No. The usual prompt stays in the session, and whichever is answered first counts. Questions with choices, plans, and requests over 15 lines or 1,000 characters have to be answered in the session.
+While it is open, it also shows the oldest permission request in full: `+` approves it once and `-` denies it, which stops the session like answering No. `Shift` + `+` also allows requests like it from now on; the strip shows the exact rule first, if there is one. The usual prompt stays in the session, and whichever is answered first counts. Questions with choices, plans, and requests over 15 lines or 1,000 characters have to be answered in the session.
 
 Colors: yellow needs your input, green has finished, blue is working, red stopped with an error, and gray is idle.
 

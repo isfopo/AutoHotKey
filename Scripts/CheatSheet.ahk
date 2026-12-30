@@ -60,7 +60,8 @@ BuildCheatSheet() {
         ["CLAUDE, OPENCODE: NUMPAD"],
         ["/", "Open, close session list"],
         ["/, then 1 to 9", "Go to that session"],
-        ["/, then +  -", "Approve, deny request"]
+        ["/, then +  -", "Approve, deny request"],
+        ["/, then Shift and +", "Always allow"]
     ]
 
     ; E0x20 lets clicks pass through

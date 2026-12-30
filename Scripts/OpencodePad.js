@@ -7,6 +7,7 @@ import { basename, join } from "node:path"
 const folder = join(process.env.LOCALAPPDATA ?? "", "ClaudePad")
 const maxLength = 1000
 const maxLines = 15
+const decisions = { deny: "reject", allow: "once", always: "always" } // What ClaudePad and opencode call each answer
 
 export default {
   id: "claude-pad",
@@ -112,6 +113,7 @@ export default {
       save(`${saved.base}.request`, saved, {
         detail: oneLine(detail),
         full,
+        always: describeAlways(request),
         hook: answerable ? process.pid : 0,
         claude: process.pid,
         time: saved.time,
@@ -142,6 +144,13 @@ export default {
       return { detail, full, answerable }
     }
 
+    // What opencode would allow from now on. Empty if it has no such option, or it is too long to show.
+    function describeAlways({ action, save: patterns }) {
+      if (!patterns?.length) return ""
+      const text = `${action}(${[...new Set(patterns)].join(", ")}) in this project`
+      return text.length <= 300 ? text : ""
+    }
+
     function getTool({ sessionID, source }) {
       if (source?.type !== "tool") return
       const message = load(data.session.message, sessionID, "message").find((item) => item.id === source.messageID)
@@ -151,19 +160,19 @@ export default {
     // ClaudePad answers by renaming the request's file
     function answerRequests() {
       for (const [requestID, request] of requests) {
-        const answer = ["deny", "allow"].find((name) => existsSync(`${request.base}.${name}`))
+        const answer = Object.keys(decisions).find((name) => existsSync(`${request.base}.${name}`))
         if (!answer) continue
         removeRequest(request)
         if (request.answeredAt) continue
         request.answeredAt = Date.now()
         client.permission
-          .reply({ sessionID: request.sessionID, requestID, decision: answer === "allow" ? "once" : "reject" })
+          .reply({ sessionID: request.sessionID, requestID, decision: decisions[answer] })
           .catch(() => {}) // Shown again if it is still waiting
       }
     }
 
     function removeRequest(request) {
-      for (const name of ["request", "allow", "deny"]) remove(`${request.base}.${name}`)
+      for (const name of ["request", ...Object.keys(decisions)]) remove(`${request.base}.${name}`)
     }
 
     // --- Going to a session ---

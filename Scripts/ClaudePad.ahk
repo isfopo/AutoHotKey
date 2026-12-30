@@ -3,10 +3,12 @@
 
 ; Shows which Claude Code and opencode sessions need you, in a strip at the bottom center of the main monitor.
 ; Numpad / opens it with every session. Press 1 to 9 to go to one, or any other key or click to close it.
-; It also shows the oldest permission request in full: + approves it and - denies it.
+; It also shows the oldest permission request in full: + approves it, Shift and + always
+; allows requests like it, and - denies it.
 ; ClaudeHook.ahk and OpencodePad.js supply the states. The README explains how to connect them.
 claudePadOpen := false
 claudePadRequest := {path: "", since: 0}  ; The request that + and - answer
+claudePadNotice := {text: "", color: "", until: 0}  ; Confirms the last answer for a moment
 SetTimer(UpdateClaudePad, 500)
 
 NumpadDiv::
@@ -28,10 +30,12 @@ SC048::GoToSessionNumber(8)
 SC049::GoToSessionNumber(9)
 #HotIf claudePadOpen && claudePadRequest.path
 NumpadAdd::
++NumpadAdd::
 NumpadSub::
 {
-    AnswerRequest(ThisHotkey = "NumpadAdd" ? "allow" : "deny")
-    KeyWait(ThisHotkey)  ; Ignore key repeat, so one press never answers two requests
+    static answers := Map("NumpadAdd", "allow", "+NumpadAdd", "always", "NumpadSub", "deny")
+    AnswerRequest(answers[ThisHotkey])
+    KeyWait(LTrim(ThisHotkey, "+"))  ; Ignore key repeat, so one press never answers two requests
 }
 #HotIf
 
@@ -49,6 +53,7 @@ WatchForClose(watch) {
         keys := InputHook("L0 V")
         keys.KeyOpt("{All}", "+N")
         keys.KeyOpt("{Escape}", "-V +S")
+        keys.KeyOpt("{LShift}{RShift}", "-N")  ; For Shift and +
         keys.OnKeyDown := (*) => SetClaudePadOpen(false)
     }
     if (watch) {
@@ -77,14 +82,36 @@ WasPressed() {
 
 ; Answers the request on screen. ClaudeHook.ahk or OpencodePad.js is waiting for its file to be renamed.
 AnswerRequest(answer) {
+    request := claudePadRequest
     ; Ignore a press meant for the request that was here a moment ago
-    if (A_TickCount - claudePadRequest.since < 500)
+    if (A_TickCount - request.since < 500)
         return
-    try
-        FileMove(claudePadRequest.path, RegExReplace(claudePadRequest.path, "request$", answer))
+    if (answer = "always" && !request.always) {
+        ShowNotice("This one can't always be allowed. Press + to approve it once.", "FFD43B")
+        UpdateClaudePad()
+        return
+    }
+    try {
+        FileMove(request.path, RegExReplace(request.path, "request$", answer))
+        if (answer = "allow")
+            ShowNotice("✓  Approved: " request.text, "A6E3A1")
+        else if (answer = "always")
+            ShowNotice("✓  Always allowed: " request.always, "A6E3A1")
+        else
+            ShowNotice("✕  Denied: " request.text, "F38BA8")
+    } catch
+        ShowNotice("Already answered: " request.text, "7F849C")
     UpdateClaudePad()
     if (!claudePadRequest.path)
         SetClaudePadOpen(false)
+}
+
+ShowNotice(text, color) {
+    global claudePadNotice
+    text := RegExReplace(text, "\s*\n\s*", " ")
+    if (StrLen(text) > 90)
+        text := SubStr(text, 1, 87) "..."
+    claudePadNotice := {text: text, color: color, until: A_TickCount + 1500}
 }
 
 ; --- Sessions ---
@@ -408,10 +435,11 @@ UpdateClaudePad() {
     oldest := claudePadOpen ? GetOldestRequest(sessions) : 0
     path := oldest ? oldest["path"] : ""
     if (path != claudePadRequest.path)
-        claudePadRequest := {path: path, since: A_TickCount}
+        claudePadRequest := {path: path, since: A_TickCount, text: oldest ? oldest["full"] : "", always: oldest ? oldest.Get("always", "") : ""}
 
+    notice := A_TickCount < claudePadNotice.until ? claudePadNotice : 0
     rows := []
-    contents := claudePadOpen path "`n"
+    contents := claudePadOpen path "|" (notice ? notice.text : "") "`n"
     for session in sessions {
         row := DescribeSession(session)
         rows.Push(row)
@@ -422,8 +450,8 @@ UpdateClaudePad() {
     shown := contents
 
     previous := strip, strip := 0
-    if (rows.Length || claudePadOpen)
-        strip := BuildClaudeStrip(rows, oldest)
+    if (rows.Length || claudePadOpen || notice)
+        strip := BuildClaudeStrip(rows, oldest, notice)
     if (previous)
         previous.Destroy()
 }
@@ -464,17 +492,23 @@ DescribeSession(session) {
     return {number: session["number"], name: name, app: session["app"], text: text, color: colors[state]}
 }
 
-BuildClaudeStrip(rows, request := 0) {
+BuildClaudeStrip(rows, request := 0, notice := 0) {
     ; E0x20 lets clicks pass through
     strip := Gui("+AlwaysOnTop -Caption +ToolWindow +E0x20", "Claude sessions")
     strip.BackColor := "1E1E2E"
     strip.MarginX := 16, strip.MarginY := 12
-    if (!rows.Length) {
+    top := 12
+    if (notice) {
+        strip.SetFont("s11 bold c" notice.color, "Segoe UI")
+        strip.AddText("x16 y" top " 0x80", notice.text)
+        top += 30
+    }
+    if (!rows.Length && claudePadOpen) {
         strip.SetFont("s10 norm cCDD6F4", "Segoe UI")
-        strip.AddText("x16 y12", "No sessions yet")
+        strip.AddText("x16 y" top, "No sessions yet")
     }
     for row in rows {
-        y := 12 + (A_Index - 1) * 24
+        y := top + (A_Index - 1) * 24
         strip.SetFont("s10 bold cFFFFFF", "Segoe UI")
         strip.AddText("x16 y" y " w20", row.number)
         strip.SetFont("s14 norm c" row.color, "Segoe UI")
@@ -487,7 +521,7 @@ BuildClaudeStrip(rows, request := 0) {
         strip.AddText("x384 y" y " w400 0x80", row.text)
     }
     if (claudePadOpen && rows.Length) {
-        y := 16 + rows.Length * 24
+        y := top + 4 + rows.Length * 24
         keys := "1 to 9: go to session     Any other key: close"
         if (request) {
             strip.SetFont("s10 bold cFFD43B", "Segoe UI")
@@ -496,7 +530,14 @@ BuildClaudeStrip(rows, request := 0) {
             box := strip.AddText("x56 y" (y + 28) " w728 0x80", request["full"])
             box.GetPos(, &boxTop, , &boxHeight)
             y := boxTop + boxHeight + 10
-            keys := "+: approve     -: deny     " keys
+            always := request.Get("always", "")
+            if (always) {
+                strip.SetFont("s9 norm cCDD6F4", "Segoe UI")
+                box := strip.AddText("x56 y" y " w728 0x80", "Shift and + would always allow " always)
+                box.GetPos(, &boxTop, , &boxHeight)
+                y := boxTop + boxHeight + 10
+            }
+            keys := "+: approve once     " (always ? "Shift and +: always allow     " : "") "-: deny     " keys
         }
         strip.SetFont("s9 norm c7F849C", "Segoe UI")
         strip.AddText("x56 y" y, keys)
