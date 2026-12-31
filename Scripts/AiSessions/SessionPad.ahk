@@ -12,6 +12,7 @@ sessionPadNotice := {text: "", color: "", until: 0}  ; Confirms the last answer 
 SetTimer(UpdateSessionStrip, 500)
 
 #Include ..\Shared\CloseOnAnyKey.ahk
+#Include ..\Shared\RaisedWindow.ahk
 #Include ..\Shared\TerminalTabs.ahk
 #Include Sessions.ahk
 #Include GoToSession.ahk

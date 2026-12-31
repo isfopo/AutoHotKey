@@ -60,33 +60,33 @@ BuildSessionStrip(rows, showApp, request := 0, notice := 0) {
     top := 12
     width := showApp ? 730 : 658  ; Of everything right of the dots
     if (notice) {
-        strip.SetFont("s11 bold c" notice.color, "Segoe UI")
+        strip.SetFont("s11 w600 c" notice.color, "Atkinson Hyperlegible Next VF")
         strip.AddText("x16 y" top " 0x80", notice.text)
         top += 30
     }
     if (!rows.Length && sessionPadOpen) {
-        strip.SetFont("s10 norm cCDD6F4", "Segoe UI")
+        strip.SetFont("s10 norm cCDD6F4", "Atkinson Hyperlegible Next VF")
         strip.AddText("x16 y" top, "No sessions yet")
     }
     y := top
     for row in rows {
         ; SS_NOPREFIX (0x80), so & is shown, and SS_ENDELLIPSIS (0x4000) for text that does not fit
-        strip.SetFont("s10 bold cFFFFFF", "Segoe UI")
+        strip.SetFont("s10 w600 cFFFFFF", "Atkinson Hyperlegible Next VF")
         strip.AddText("x16 y" y " w20", row.number)
-        strip.SetFont("s14 norm c" row.color, "Segoe UI")
+        strip.SetFont("s14 norm c" row.color, "Atkinson Hyperlegible Next VF")
         strip.AddText("x34 y" (y - 5) " w18", "●")
-        strip.SetFont("s10 norm c" row.color, "Segoe UI")
+        strip.SetFont("s10 norm c" row.color, "Atkinson Hyperlegible Next VF")
         strip.AddText("x56 y" y " w80", row.status)
-        strip.SetFont("s10 bold cFFFFFF", "Segoe UI")
+        strip.SetFont("s10 w600 cFFFFFF", "Atkinson Hyperlegible Next VF")
         strip.AddText("x144 y" y " w240 h20 0x4080", row.project)
-        strip.SetFont("s10 norm cCDD6F4", "Segoe UI")
+        strip.SetFont("s10 norm cCDD6F4", "Atkinson Hyperlegible Next VF")
         strip.AddText("x394 y" y " w320 h20 0x4080", row.name)
-        strip.SetFont("s9 norm c7F849C", "Segoe UI")
+        strip.SetFont("s9 norm c7F849C", "Atkinson Hyperlegible Next VF")
         if (showApp)
             strip.AddText("x726 y" (y + 1) " w60", row.app)
         y += 24
         if (row.detail) {
-            strip.SetFont("s9 norm c" row.color, "Segoe UI")
+            strip.SetFont("s9 norm c" row.color, "Atkinson Hyperlegible Next VF")
             strip.AddText("x144 y" (y - 2) " w" (width - 88) " h18 0x4080", row.detail)
             y += 20
         }
@@ -95,27 +95,27 @@ BuildSessionStrip(rows, showApp, request := 0, notice := 0) {
         y += 4
         keys := "1 to 9: go to session     Any other key: close"
         if (request) {
-            strip.SetFont("s10 bold cFFD43B", "Segoe UI")
+            strip.SetFont("s10 w600 cFFD43B", "Atkinson Hyperlegible Next VF")
             strip.AddText("x56 y" (y + 4) " w" width " h20 0x4080", "Request from " request["from"])
-            strip.SetFont("s10 norm cFFFFFF", "Consolas")
+            strip.SetFont("s10 norm cFFFFFF", "Atkinson Hyperlegible Mono VF")
             box := strip.AddText("x56 y" (y + 28) " w" width " 0x80", request["full"])
             box.GetPos(, &boxTop, , &boxHeight)
             y := boxTop + boxHeight + 10
             always := request.Get("always", "")
             if (always) {
-                strip.SetFont("s9 norm cCDD6F4", "Segoe UI")
+                strip.SetFont("s9 norm cCDD6F4", "Atkinson Hyperlegible Next VF")
                 box := strip.AddText("x56 y" y " w" width " 0x80", "Shift and + would always allow " always)
                 box.GetPos(, &boxTop, , &boxHeight)
                 y := boxTop + boxHeight + 10
             }
             keys := "+: approve once     " (always ? "Shift and +: always allow     " : "") "-: deny     " keys
         }
-        strip.SetFont("s9 norm c7F849C", "Segoe UI")
+        strip.SetFont("s9 norm c7F849C", "Atkinson Hyperlegible Next VF")
         strip.AddText("x56 y" y, keys)
     }
     strip.Show("Hide AutoSize")
     WinGetPos(, , &width, &height, strip.Hwnd)
     MonitorGetWorkArea(MonitorGetPrimary(), &left, , &right, &bottom)
-    strip.Show("NoActivate x" (left + (right - left - width) // 2) " y" (bottom - height - 16))
+    ShowRaised(strip, "NoActivate x" (left + (right - left - width) // 2) " y" (bottom - height - 16))
     return strip
 }

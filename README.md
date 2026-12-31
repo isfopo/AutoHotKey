@@ -93,6 +93,7 @@ Apps opened with the Caps Lock shortcuts will then also run as administrator.
 | Script | What it does |
 | --- | --- |
 | `CloseOnAnyKey.ahk` | Closes an open numpad list on any key or click |
+| `RaisedWindow.ahk` | Shows a window with rounded corners and a shadow |
 | `TerminalTabs.ahk` | Finds and selects Windows Terminal tabs |
 
 ## Held thoughts

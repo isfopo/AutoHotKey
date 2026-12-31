@@ -1,5 +1,6 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
+#Include Shared\RaisedWindow.ahk
 
 ; Hold Caps Lock + / to show every shortcut. Update the lists below when they change.
 #HotIf GetKeyState("CapsLock", "P")
@@ -8,7 +9,7 @@
 *SC035::
 {
     sheet := BuildCheatSheet()
-    sheet.Show("NoActivate Center")
+    ShowRaised(sheet, "NoActivate Center")
     while (GetKeyState("SC035", "P") && GetKeyState("CapsLock", "P"))
         Sleep(20)
     sheet.Destroy()
@@ -85,12 +86,12 @@ AddCheatSheetColumn(sheet, rows, x) {
     for row in rows {
         if (row.Length = 1) {
             y += A_Index = 1 ? 0 : 12
-            sheet.SetFont("s9 bold c89B4FA", "Segoe UI")
+            sheet.SetFont("s9 w600 c89B4FA", "Atkinson Hyperlegible Next VF")
             sheet.AddText("x" x " y" y " w330", row[1])
         } else {
-            sheet.SetFont("s10 bold cFFFFFF", "Segoe UI")
+            sheet.SetFont("s10 w600 cFFFFFF", "Atkinson Hyperlegible Next VF")
             sheet.AddText("x" x " y" y " w150", row[1])
-            sheet.SetFont("s10 norm cCDD6F4", "Segoe UI")
+            sheet.SetFont("s10 norm cCDD6F4", "Atkinson Hyperlegible Next VF")
             sheet.AddText("x" (x + 155) " y" y " w175", row[2])
         }
         y += 24

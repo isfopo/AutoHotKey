@@ -10,6 +10,7 @@ chosenThought := ""  ; Id of the thought that - drops: the last one you went bac
 shownPlaces := 0  ; The windows in "Where was I?", or 0 while it is not shown
 
 #Include ..\Shared\CloseOnAnyKey.ahk
+#Include ..\Shared\RaisedWindow.ahk
 #Include ..\Shared\TerminalTabs.ahk
 #Include Thoughts.ahk
 #Include Places.ahk
@@ -145,22 +146,26 @@ AskForThought() {
     }
     SetThoughtPadOpen(false)
     place := DescribeActiveWindow()
-    box := Gui("+AlwaysOnTop -Caption +ToolWindow +Border", "Hold a thought")
+    box := Gui("+AlwaysOnTop -Caption +ToolWindow", "Hold a thought")
     box.BackColor := "1E1E2E"
-    box.MarginX := 16, box.MarginY := 12
-    box.SetFont("s10 bold c89B4FA", "Segoe UI")
-    box.AddText("w560 h20 0x4080", "Hold a thought" (place.window ? " from " place.title : ""))
-    box.SetFont("s12 norm cFFFFFF", "Segoe UI")
-    input := box.AddEdit("w560 Limit200 Background313244")
-    box.SetFont("s9 norm c7F849C", "Segoe UI")
-    box.AddText("w560", "Enter: hold it     Esc: cancel")
+    box.MarginX := 24, box.MarginY := 20
+    box.SetFont("s10 w600 c89B4FA", "Atkinson Hyperlegible Next VF")
+    box.AddText("x24 y20 w560 h20 0x4080", "Hold a thought" (place.window ? " from " place.title : ""))
+    ; The input has no padding of its own, so it sits inside a larger field of the same color
+    box.SetFont("s12 norm cFFFFFF", "Atkinson Hyperlegible Next VF")
+    input := box.AddEdit("x40 y67 w528 Limit200 -E0x200 Background313244")
+    input.GetPos(, , , &inputHeight)
+    field := box.AddText("x24 y52 w560 h" (inputHeight + 24) " 0x4000000 Background313244")  ; WS_CLIPSIBLINGS, to stay behind it
+    RoundCorners(field, 10)
+    box.SetFont("s9 norm c7F849C", "Atkinson Hyperlegible Next VF")
+    box.AddText("x24 y" (52 + inputHeight + 24 + 12) " w560", "Enter: hold it     Esc: cancel")
     box.AddButton("Hidden Default w1 h1 xp yp", "Hold").OnEvent("Click", (*) => Finish(input.Value))
     box.OnEvent("Escape", (*) => Finish(""))
     box.OnEvent("Close", (*) => Finish(""))
     MonitorGetWorkArea(MonitorGetPrimary(), &left, &top, &right, &bottom)
     box.Show("Hide AutoSize")
     WinGetPos(, , &width, &height, box.Hwnd)
-    box.Show("x" (left + (right - left - width) // 2) " y" (top + (bottom - top - height) // 2))
+    ShowRaised(box, "x" (left + (right - left - width) // 2) " y" (top + (bottom - top - height) // 2))
     WinActivate(box.Hwnd)
     input.Focus()
 
@@ -176,4 +181,11 @@ AskForThought() {
         if (text != "")
             SetThoughtPadOpen(false, "✓  Held: " text, "A6E3A1")
     }
+}
+
+RoundCorners(control, radius) {
+    WinGetPos(, , &width, &height, control.Hwnd)
+    size := radius * 2 * A_ScreenDPI // 96
+    region := DllCall("CreateRoundRectRgn", "Int", 0, "Int", 0, "Int", width + 1, "Int", height + 1, "Int", size, "Int", size, "Ptr")
+    DllCall("SetWindowRgn", "Ptr", control.Hwnd, "Ptr", region, "Int", true)  ; Windows owns the region from here on
 }

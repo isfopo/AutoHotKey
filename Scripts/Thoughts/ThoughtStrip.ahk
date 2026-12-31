@@ -25,7 +25,7 @@ BuildThoughtStrip(thoughts, notice, color) {
     y := 12
     ; SS_NOPREFIX (0x80), so & is shown, and SS_ENDELLIPSIS (0x4000) for text that does not fit
     if (notice) {
-        strip.SetFont("s11 bold c" color, "Segoe UI")
+        strip.SetFont("s11 w600 c" color, "Atkinson Hyperlegible Next VF")
         strip.AddText("x16 y" y " 0x80", StrLen(notice) > 90 ? SubStr(notice, 1, 87) "..." : notice)
         y += 30
     }
@@ -34,21 +34,21 @@ BuildThoughtStrip(thoughts, notice, color) {
     else if (thoughts) {
         for thought in thoughts {
             chosen := A_Index = GetChosenNumber(thoughts)
-            strip.SetFont("s9 bold c89B4FA", "Segoe UI")
+            strip.SetFont("s9 w600 c89B4FA", "Atkinson Hyperlegible Next VF")
             if (chosen)
                 strip.AddText("x16 y" y " w16", "▶")
-            strip.SetFont("s10 bold cFFFFFF", "Segoe UI")
+            strip.SetFont("s10 w600 cFFFFFF", "Atkinson Hyperlegible Next VF")
             strip.AddText("x32 y" y " w20", A_Index)
-            strip.SetFont("s9 norm c7F849C", "Segoe UI")
+            strip.SetFont("s9 norm c7F849C", "Atkinson Hyperlegible Next VF")
             strip.AddText("x56 y" (y + 1) " w40", DescribeAge(thought.time))
             strip.AddText("x100 y" (y + 1) " w220 h18 0x4080", thought.title)
             strip.AddText("x330 y" (y + 1) " w110 h18 0x4080", thought.app)
-            strip.SetFont("s10 norm c" (chosen ? "FFFFFF" : "CDD6F4"), "Segoe UI")
+            strip.SetFont("s10 norm c" (chosen ? "FFFFFF" : "CDD6F4"), "Atkinson Hyperlegible Next VF")
             textBox := strip.AddText("x450 y" y " w400 0x80", thought.text)
             textBox.GetPos(, &boxTop, , &boxHeight)
             y := boxTop + boxHeight + 6
         }
-        strip.SetFont("s9 norm c7F849C", "Segoe UI")
+        strip.SetFont("s9 norm c7F849C", "Atkinson Hyperlegible Next VF")
         if (thoughts.Length)
             strip.AddText("x32 y" (y + 4), "1 to 9: go back to it     Up, Down: choose     -: drop ▶     0: where was I?     Any other key: close")
         else
@@ -57,27 +57,27 @@ BuildThoughtStrip(thoughts, notice, color) {
     strip.Show("Hide AutoSize")
     WinGetPos(, , &width, &height, strip.Hwnd)
     MonitorGetWorkArea(MonitorGetPrimary(), &left, &top, &right, &bottom)
-    strip.Show("NoActivate x" (left + (right - left - width) // 2) " y" (top + (bottom - top - height) // 2))
+    ShowRaised(strip, "NoActivate x" (left + (right - left - width) // 2) " y" (top + (bottom - top - height) // 2))
     return strip
 }
 
 AddPlaces(strip, y) {
-    strip.SetFont("s10 bold c89B4FA", "Segoe UI")
+    strip.SetFont("s10 w600 c89B4FA", "Atkinson Hyperlegible Next VF")
     strip.AddText("x32 y" y, "Where was I?")
     y += 26
     for place in shownPlaces {
-        strip.SetFont("s10 bold cFFFFFF", "Segoe UI")
+        strip.SetFont("s10 w600 cFFFFFF", "Atkinson Hyperlegible Next VF")
         strip.AddText("x32 y" y " w20", A_Index)
-        strip.SetFont("s10 norm cCDD6F4", "Segoe UI")
+        strip.SetFont("s10 norm cCDD6F4", "Atkinson Hyperlegible Next VF")
         strip.AddText("x56 y" y " w450 h20 0x4080", place.title)
-        strip.SetFont("s9 norm c7F849C", "Segoe UI")
+        strip.SetFont("s9 norm c7F849C", "Atkinson Hyperlegible Next VF")
         strip.AddText("x516 y" (y + 1) " w110 h18 0x4080", place.app)
         age := DescribeAge(place.left)
         strip.AddText("x636 y" (y + 1) " w80", age = "now" ? "just now" : age " ago")
         strip.AddText("x726 y" (y + 1) " w124", "spent " DescribeMinutes(Max(1, Round(place.spent / 60))))
         y += 24
     }
-    strip.SetFont("s9 norm c7F849C", "Segoe UI")
+    strip.SetFont("s9 norm c7F849C", "Atkinson Hyperlegible Next VF")
     if (shownPlaces.Length)
         strip.AddText("x32 y" (y + 4), "1 to " shownPlaces.Length ": go back to it     0: held thoughts     Any other key: close")
     else
