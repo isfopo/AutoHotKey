@@ -79,6 +79,38 @@ Apps opened with the Caps Lock shortcuts will then also run as administrator.
 | `Opencode/OpencodeSessions.ahk` | Reads the opencode sessions |
 | `Opencode/OpencodePad.js` | Run by opencode to do the same for its sessions |
 
+### `Scripts\Thoughts\`
+
+| Script | What it does |
+| --- | --- |
+| `ThoughtPad.ahk` | Numpad keys that hold short thoughts and go back to where they came from |
+| `ThoughtStrip.ahk` | Draws the list |
+| `Thoughts.ahk` | Saves the thoughts and finds their windows |
+| `Places.ahk` | Notices which windows you spend time in, for "Where was I?" |
+
+### `Scripts\Shared\`
+
+| Script | What it does |
+| --- | --- |
+| `CloseOnAnyKey.ahk` | Closes an open numpad list on any key or click |
+| `TerminalTabs.ahk` | Finds and selects Windows Terminal tabs |
+
+## Held thoughts
+
+Press `Ctrl` + numpad `*`, type a line, and press `Enter` to hold a thought. You go straight back to the window you were in, and the thought remembers it.
+
+Press numpad `*` to list them, oldest first, then `1` to `9` on the numpad to go back to the window one came from. `-` drops the thought marked `▶`: the one you last went back to, or the first. `Up` and `Down` choose another. Any other key or click closes the list.
+
+There is room for nine. They are kept as plain text in `%LOCALAPPDATA%\HeldThoughts` until you drop them, also after a restart. In Windows Terminal, the tab is found by its title, so it is not selected if that has changed or another tab has the same one.
+
+### Where was I?
+
+With the list open, press `0` on the numpad to see the last five windows you spent at least 30 seconds in, most recent first, without the one you are in. Press a number to go back to one, or `0` again for your thoughts. Each Windows Terminal tab counts as its own place.
+
+Time counts while a window is active and you used the mouse or keyboard in the last two minutes. Closed windows are left out, and windows are forgotten after 12 hours. Window titles stay in memory, and are only written to `%LOCALAPPDATA%\HeldThoughts` while the script is not running.
+
+Numpad `*` no longer types its character; `Shift` + `8` still does.
+
 ## Claude Code and opencode sessions
 
 A strip at the bottom center of the main monitor shows the sessions that need approval, have finished, or stopped with an error. Press numpad `/` to open it with every session, then `1` to `9` on the numpad to go to one. Any other key or click closes it and still reaches the active app, except `Esc`, which only closes it.

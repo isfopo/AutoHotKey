@@ -61,7 +61,14 @@ BuildCheatSheet() {
         ["/", "Open, close session list"],
         ["/, then 1 to 9", "Go to that session"],
         ["/, then +  -", "Approve, deny request"],
-        ["/, then Shift and +", "Always allow"]
+        ["/, then Shift and +", "Always allow"],
+        ["HELD THOUGHTS: NUMPAD"],
+        ["Ctrl and *", "Hold a thought"],
+        ["*", "Open, close the list"],
+        ["*, then 1 to 9", "Go back to its window"],
+        ["*, then Up  Down", "Choose a thought"],
+        ["*, then -", "Drop the chosen thought"],
+        ["*, then 0", "Where was I? Last windows"]
     ]
 
     ; E0x20 lets clicks pass through

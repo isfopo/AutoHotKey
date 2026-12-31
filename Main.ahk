@@ -13,4 +13,5 @@
 #Include Scripts\Navigation\CapsLockShortcuts.ahk
 #Include Scripts\CheatSheet.ahk
 #Include Scripts\AiSessions\SessionPad.ahk
+#Include Scripts\Thoughts\ThoughtPad.ahk
 #Include Scripts\Volume\OverrideVolumeControls.ahk

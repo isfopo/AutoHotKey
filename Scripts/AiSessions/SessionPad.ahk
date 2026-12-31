@@ -11,6 +11,8 @@ sessionPadRequest := {path: "", since: 0}  ; The request that + and - answer
 sessionPadNotice := {text: "", color: "", until: 0}  ; Confirms the last answer for a moment
 SetTimer(UpdateSessionStrip, 500)
 
+#Include ..\Shared\CloseOnAnyKey.ahk
+#Include ..\Shared\TerminalTabs.ahk
 #Include Sessions.ahk
 #Include GoToSession.ahk
 #Include SessionStrip.ahk
@@ -46,44 +48,13 @@ NumpadSub::
 #HotIf
 
 SetSessionPadOpen(open) {
-    global sessionPadOpen := open
-    WatchForClose(open)
+    global sessionPadOpen
+    if (open && !sessionPadOpen)
+        WatchForClose(() => SetSessionPadOpen(false))
+    else if (!open && sessionPadOpen)
+        StopWatchingForClose()
+    sessionPadOpen := open
     UpdateSessionStrip()
-}
-
-; Closes the strip on any key or click that has no use in it. It still reaches the active app,
-; except Esc, which would interrupt a session.
-WatchForClose(watch) {
-    static keys := 0
-    if (!keys) {
-        keys := InputHook("L0 V")
-        keys.KeyOpt("{All}", "+N")
-        keys.KeyOpt("{Escape}", "-V +S")
-        keys.KeyOpt("{LShift}{RShift}", "-N")  ; For Shift and +
-        keys.OnKeyDown := (*) => SetSessionPadOpen(false)
-    }
-    if (watch) {
-        WasPressed()  ; Forget earlier clicks
-        keys.Start()
-    } else
-        keys.Stop()
-    SetTimer(CloseOnPress, watch ? 20 : 0)
-}
-
-CloseOnPress() {
-    if (WasPressed())
-        SetSessionPadOpen(false)
-}
-
-; Checks what InputHook cannot see: the mouse, and Caps Lock, which is a hotkey.
-; This does not use hotkeys, because they would replace those of the other scripts.
-WasPressed() {
-    static buttons := Map("LButton", 1, "RButton", 2, "MButton", 4, "XButton1", 5, "XButton2", 6)
-    pressed := GetKeyState("CapsLock", "P")
-    for button, code in buttons
-        if (DllCall("GetAsyncKeyState", "Int", code, "Short") || GetKeyState(button, "P"))  ; Also catches a quick click since the last check
-            pressed := true
-    return pressed
 }
 
 GoToSessionNumber(number) {
